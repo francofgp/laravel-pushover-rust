@@ -10,7 +10,7 @@ documentation = "https://docs.rs/laravel-pushover"
 readme = "README.md"
 keywords = ["laravel", "pushover", "notifications", "push"]
 categories = ["web-programming", "api-bindings"]
-include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE.md", "/CHANGELOG.md"]
 
 [lib]
 name = "laravel_pushover"

@@ -1,0 +1,24 @@
+[package]
+name = "laravel-pushover"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Pushover notifications for Laravel for Rust: a port of laravel-notification-channels/pushover."
+license = "MIT"
+repository = "https://github.com/francofgp/laravel-pushover-rust"
+documentation = "https://docs.rs/laravel-pushover"
+readme = "README.md"
+keywords = ["laravel", "pushover", "notifications", "push"]
+categories = ["web-programming", "api-bindings"]
+include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
+
+[lib]
+name = "laravel_pushover"
+
+[dependencies]
+laravel-rust = { version = "0.3", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }

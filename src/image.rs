@@ -1,8 +1,10 @@
 //! The image attachment: read from a path or a URL, checked for size and type, or left out.
 
 use std::path::Path;
+use std::time::Duration;
 
 use laravel::http::client::{self, Attachment};
+use laravel::stream::TryStreamExt;
 
 use crate::pushover::IMAGE_SIZE_LIMIT;
 
@@ -36,16 +38,33 @@ fn local_file(image: &str) -> Option<std::path::PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// The file's contents, reading at most one byte past the limit: a file can grow after its size is
+/// checked, and files like those in `/proc` report a size of 0.
 fn read_file(path: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+
     if std::fs::metadata(path).ok()?.len() > IMAGE_SIZE_LIMIT {
         return None;
     }
 
-    std::fs::read(path).ok()
+    let mut contents = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(IMAGE_SIZE_LIMIT + 1)
+        .read_to_end(&mut contents)
+        .ok()?;
+
+    within_limit(contents)
 }
 
+/// How long a whole image download may take. The HTTP client's own timeout applies to each chunk
+/// of a streamed body, not to the whole download.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The image at `url`, streamed and abandoned as soon as it passes the size limit, so a large or
+/// endless body is never held in memory.
 async fn download(url: &str) -> Option<Vec<u8>> {
-    let response = client::get(url).await.ok()?;
+    let response = client::get(url).stream().await.ok()?;
 
     if response.failed() {
         return None;
@@ -59,8 +78,25 @@ async fn download(url: &str) -> Option<Vec<u8>> {
         return None;
     }
 
-    let contents = response.bytes().to_vec();
+    let read = async move {
+        let mut chunks = response.chunks();
+        let mut contents = Vec::new();
 
+        while let Some(chunk) = chunks.try_next().await.ok()? {
+            contents.extend_from_slice(&chunk);
+
+            if contents.len() as u64 > IMAGE_SIZE_LIMIT {
+                return None;
+            }
+        }
+
+        Some(contents)
+    };
+
+    laravel::task::timeout(DOWNLOAD_TIMEOUT, read).await.ok()?
+}
+
+fn within_limit(contents: Vec<u8>) -> Option<Vec<u8>> {
     (contents.len() as u64 <= IMAGE_SIZE_LIMIT).then_some(contents)
 }
 

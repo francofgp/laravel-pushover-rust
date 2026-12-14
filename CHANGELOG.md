@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.1.1
+
+- An image URL is streamed and abandoned as soon as it passes 2.5 MB or 30 seconds, instead of being read whole
+  before its size is checked. A local image is read up to the limit too, so a file that grows after its size is
+  checked, or one that reports no size, can't exceed it, and it's read off the async worker threads.
+- A route of `"0"` is skipped, as PHP skips a falsy route.
+- Messages and receivers queued by a later 0.1 release load even when they lack a field (`#[serde(default)]`),
+  and tests pin their JSON shape.
+- The PHP fixtures check fails on regenerated fixtures that were staged, and also compares the request method and
+  URL, the attachment bytes and the failure event.
+- Docs: imperative doc comments, what happens when a failure listener fails, why the failure event isn't
+  `Queueable`, which image URLs work, and that `Pushover::send` needs the application's context.
+- CI: a release workflow with crates.io Trusted Publishing, semver checks, minimal dependency versions, coverage,
+  typos, workflow and unused-dependency checks, OpenSSF Scorecard, and timeouts on every job.
+
 ## v0.1.0
 
 First release: a port of `laravel-notification-channels/pushover` 6.0.0 to Laravel for Rust 0.3.

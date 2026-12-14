@@ -19,7 +19,7 @@ impl fmt::Debug for PushoverConfig {
     }
 }
 
-/// Reads [`PushoverConfig`] from the environment. Register it in `src/app.rs`:
+/// Read [`PushoverConfig`] from the environment. Register it in `src/app.rs`:
 ///
 /// ```
 /// # use laravel::Application;

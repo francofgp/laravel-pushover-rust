@@ -220,6 +220,9 @@ async fn it_attaches_an_image_from_a_url(_app: Application) -> laravel::Result<(
         .find(|request| request.url() == API_URL)
         .unwrap();
     assert!(request.has_file("attachment", "sunset.png"));
+    let png = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/pixel.png")).unwrap();
+    assert_eq!(request.files()[0].contents(), png.as_slice());
+    assert_eq!(request.files()[0].content_type(), "image/png");
     assert_eq!(fields(&request), pairs(&[("token", TOKEN)]));
 
     Ok(())

@@ -156,7 +156,7 @@ tests = ["tests/message.rs::to_array_lists_every_parameter_in_the_php_order"]
 id = "image-attachment"
 upstream = "image: a local file or a URL, sent as the attachment part with its type"
 status = "diverged"
-reason = "A relative path is read from the application's base path, not the working directory, and a URL is downloaded once."
+reason = "A relative path is read from the application's base path, not the working directory; a URL is downloaded once, streamed up to the size limit, and only over http or https (PHP's file_get_contents also reads file:, data: and ftp:)."
 tests = ["tests/pushover.rs::it_attaches_a_local_image", "tests/pushover.rs::it_attaches_an_image_from_an_absolute_path", "tests/pushover.rs::it_attaches_an_image_from_a_url", "tests/compat.rs::every_php_fixture_matches"]
 
 [[ability]]

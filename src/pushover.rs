@@ -39,7 +39,7 @@ impl Pushover {
         Self { token: token.into() }
     }
 
-    /// Sends a message with these parameters.
+    /// Send a message with these parameters.
     ///
     /// The client's token goes first, and a `token` parameter replaces it. A parameter that is
     /// `None` is sent empty. An `image` parameter isn't sent: the image at that path or URL is
@@ -50,6 +50,11 @@ impl Pushover {
     ///
     /// [`CouldNotSendNotification`] when Pushover answers with a 4xx or 5xx status, and
     /// [`ServiceCommunicationError`] when the request fails without an answer.
+    ///
+    /// # Panics
+    ///
+    /// Panics outside the application's context, like the HTTP client it uses: call it from a
+    /// handler, a job, a listener or a command.
     pub async fn send<K>(
         &self,
         params: impl IntoIterator<Item = (K, Option<String>)>,

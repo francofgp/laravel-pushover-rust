@@ -17,6 +17,7 @@ use crate::error::EmergencyNotificationRequiresRetryAndExpire;
 /// assert_eq!(message.priority, Some(PushoverMessage::LOW_PRIORITY));
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PushoverMessage {
     /// The message text.
     pub content: String,
@@ -66,49 +67,49 @@ impl PushoverMessage {
         }
     }
 
-    /// Sets the message text.
+    /// Set the message text.
     #[must_use]
     pub fn content(mut self, content: impl Into<String>) -> Self {
         self.content = content.into();
         self
     }
 
-    /// Sends the text as plain text, the default.
+    /// Send the text as plain text, the default.
     #[must_use]
     pub fn plain(mut self) -> Self {
         self.format = Self::FORMAT_PLAIN;
         self
     }
 
-    /// Sends the text as [HTML](https://pushover.net/api#html).
+    /// Send the text as [HTML](https://pushover.net/api#html).
     #[must_use]
     pub fn html(mut self) -> Self {
         self.format = Self::FORMAT_HTML;
         self
     }
 
-    /// Sends the text in a monospace font.
+    /// Send the text in a monospace font.
     #[must_use]
     pub fn monospace(mut self) -> Self {
         self.format = Self::FORMAT_MONOSPACE;
         self
     }
 
-    /// Sets the message title.
+    /// Set the message title.
     #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// Sets the time shown on the message, as a Unix timestamp or a [`Timestamp`].
+    /// Set the time shown on the message, as a Unix timestamp or a [`Timestamp`].
     #[must_use]
     pub fn time(mut self, time: impl IntoUnixTime) -> Self {
         self.timestamp = Some(time.into_unix_time());
         self
     }
 
-    /// Sets a [supplementary URL](https://pushover.net/api#urls) and its title, which may be
+    /// Set a [supplementary URL](https://pushover.net/api#urls) and its title, which may be
     /// empty.
     #[must_use]
     pub fn url(mut self, url: impl Into<String>, title: impl Into<String>) -> Self {
@@ -117,14 +118,14 @@ impl PushoverMessage {
         self
     }
 
-    /// Sets the [notification sound](https://pushover.net/api#sounds).
+    /// Set the [notification sound](https://pushover.net/api#sounds).
     #[must_use]
     pub fn sound(mut self, sound: impl Into<String>) -> Self {
         self.sound = Some(sound.into());
         self
     }
 
-    /// Attaches the image at this path or URL. A relative path is read from the application's
+    /// Attach the image at this path or URL. A relative path is read from the application's
     /// base path. When the image can't be read, is larger than 2.5 MB or isn't an image, the
     /// message is sent without it.
     #[must_use]
@@ -133,7 +134,7 @@ impl PushoverMessage {
         self
     }
 
-    /// Sets the priority, with the retry and expiry times in seconds that an
+    /// Set the priority, with the retry and expiry times in seconds that an
     /// [emergency](Self::EMERGENCY_PRIORITY) message needs.
     ///
     /// An emergency message without both times fails the send, before anything is sent, with
@@ -166,21 +167,21 @@ impl PushoverMessage {
         self.priority(Self::HIGH_PRIORITY, None, None)
     }
 
-    /// Sets the emergency priority, retried every `retry` seconds until the user acknowledges it
+    /// Set the emergency priority, retried every `retry` seconds until the user acknowledges it
     /// or `expire` seconds pass.
     #[must_use]
     pub fn emergency_priority(self, retry: i64, expire: i64) -> Self {
         self.priority(Self::EMERGENCY_PRIORITY, Some(retry), Some(expire))
     }
 
-    /// Sets the URL Pushover calls when the user acknowledges an emergency message.
+    /// Set the URL Pushover calls when the user acknowledges an emergency message.
     #[must_use]
     pub fn callback(mut self, url: impl Into<String>) -> Self {
         self.callback = Some(url.into());
         self
     }
 
-    /// Sets the [time to live](https://pushover.net/api#ttl) in seconds. Pushover ignores it for
+    /// Set the [time to live](https://pushover.net/api#ttl) in seconds. Pushover ignores it for
     /// emergency messages.
     #[must_use]
     pub fn ttl(mut self, seconds: i64) -> Self {
@@ -211,7 +212,7 @@ impl PushoverMessage {
         ]
     }
 
-    /// Fails for an emergency message without its retry and expiry times.
+    /// Fail for an emergency message without its retry and expiry times.
     ///
     /// # Errors
     ///

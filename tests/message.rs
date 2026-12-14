@@ -219,3 +219,45 @@ fn a_message_survives_serialization() {
 
     assert_eq!(serde_json::from_str::<PushoverMessage>(&json).unwrap(), message);
 }
+
+/// Queued notifications store the message as JSON: jobs queued by an earlier 0.1 release must still
+/// load, so the field names can't change.
+#[test]
+fn the_queued_json_shape_is_stable() {
+    let message = PushoverMessage::new("text")
+        .title("title")
+        .time(123)
+        .emergency_priority(30, 300)
+        .url("https://example.com", "Example")
+        .sound("boing")
+        .image("photo.png")
+        .callback("https://example.com/ack")
+        .ttl(60)
+        .html();
+
+    let pinned = serde_json::json!({
+        "content": "text",
+        "format": 1,
+        "title": "title",
+        "timestamp": 123,
+        "priority": 2,
+        "retry": 30,
+        "expire": 300,
+        "url": "https://example.com",
+        "url_title": "Example",
+        "sound": "boing",
+        "image": "photo.png",
+        "callback": "https://example.com/ack",
+        "ttl": 60,
+    });
+
+    assert_eq!(serde_json::to_value(&message).unwrap(), pinned);
+    assert_eq!(serde_json::from_value::<PushoverMessage>(pinned).unwrap(), message);
+}
+
+#[test]
+fn a_queued_message_with_missing_fields_still_loads() {
+    let message: PushoverMessage = serde_json::from_value(serde_json::json!({ "content": "text" })).unwrap();
+
+    assert_eq!(message, PushoverMessage::new("text"));
+}

@@ -22,7 +22,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushoverReceiver {
     key: String,
+    #[serde(default)]
     token: Option<String>,
+    #[serde(default)]
     devices: Vec<String>,
     /// Whether the receiver came from a plain key, which the channel checks for length.
     #[serde(default)]
@@ -45,7 +47,7 @@ impl PushoverReceiver {
         Self::with_user_key(group_key)
     }
 
-    /// Sends the message to this device, or to these devices.
+    /// Send the message to this device, or to these devices.
     ///
     /// As in the PHP package, a list of devices goes before the devices already added.
     #[must_use]
@@ -59,7 +61,7 @@ impl PushoverReceiver {
         self
     }
 
-    /// Sends the message with this application token instead of the configured one.
+    /// Send the message with this application token instead of the configured one.
     #[must_use]
     pub fn with_application_token(mut self, token: impl Into<String>) -> Self {
         self.token = Some(token.into());

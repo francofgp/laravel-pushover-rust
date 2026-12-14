@@ -123,3 +123,29 @@ fn a_receiver_survives_serialization() {
 
     assert_eq!(serde_json::from_str::<PushoverReceiver>(&json).unwrap(), receiver);
 }
+
+/// Queued notifications store the receiver as JSON: jobs queued by an earlier 0.1 release must still
+/// load, so the field names can't change.
+#[test]
+fn the_queued_json_shape_is_stable() {
+    let receiver = PushoverReceiver::from("pushover-key")
+        .to_device("iphone")
+        .with_application_token("pushover-token");
+
+    let pinned = serde_json::json!({
+        "key": "pushover-key",
+        "token": "pushover-token",
+        "devices": ["iphone"],
+        "plain_key": true,
+    });
+
+    assert_eq!(serde_json::to_value(&receiver).unwrap(), pinned);
+    assert_eq!(serde_json::from_value::<PushoverReceiver>(pinned).unwrap(), receiver);
+}
+
+#[test]
+fn a_queued_receiver_with_only_a_key_still_loads() {
+    let receiver: PushoverReceiver = serde_json::from_value(serde_json::json!({ "key": "pushover-key" })).unwrap();
+
+    assert_eq!(receiver, PushoverReceiver::with_user_key("pushover-key"));
+}

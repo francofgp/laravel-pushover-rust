@@ -131,7 +131,7 @@ fn route(&self) -> Option<PushoverReceiver> {
 | `time(timestamp)` | A Unix timestamp (`i64`) or a `laravel::time::Timestamp`. |
 | `url(url, title)` | A [supplementary URL](https://pushover.net/api#urls) and its title, which may be `""`. |
 | `sound(sound)` | The [notification sound](https://pushover.net/api#sounds). |
-| `image(image)` | A path or URL of an image to attach. A relative path is read from the application's base path. If the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it. A URL is downloaded by your server, as in PHP, so only pass URLs you trust: the download is read whole before its size is checked, within the HTTP client's timeout. |
+| `image(image)` | A path or URL of an image to attach. A relative path is read from the application's base path. If the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it. A URL is downloaded by your server, as in PHP, so only pass URLs you trust; the download stops at 2.5 MB or after 30 seconds. |
 | `priority(priority, retry, expire)` | The priority, and for an emergency, the retry and expiry times in seconds (`Option<i64>`). The values are constants: `PushoverMessage::LOWEST_PRIORITY`, `LOW_PRIORITY`, `NORMAL_PRIORITY`, `HIGH_PRIORITY` and `EMERGENCY_PRIORITY`. |
 | `lowest_priority()` | Sets the priority to the lowest. |
 | `low_priority()` | Sets the priority to low. |
@@ -162,7 +162,8 @@ An emergency message without its retry and expiry times fails the send with
   }
   ```
 
-  The event isn't `Queueable`, so its listeners run when it's dispatched: a queued listener's payload isn't
+  As in PHP, if a listener fails, the send fails with the listener's error, and a queued notification is
+  retried. The event isn't `Queueable`, so its listeners run when it's dispatched: a queued listener's payload isn't
   encrypted, and the receiver can hold an application token. A listener that needs the queue can dispatch a job
   of its own with what it needs from the event.
 - Without `PUSHOVER_TOKEN` and without a token on the receiver, the send fails with `MissingApplicationToken`
@@ -231,7 +232,8 @@ notifications.assert_sent_to_where::<InvoicePaid>(&user, |sent| {
 - **Images.** PHP reads a relative path from the working directory and detects the type with `exif_imagetype`. The
   port reads it from the application's base path and detects the same types from the file's first bytes, except
   WBMP and XBM, which have no signature. PHP downloads an image URL three times (size, type, contents); the port
-  downloads it once.
+  downloads it once, streamed and abandoned once it passes 2.5 MB. Only `http` and `https` URLs work: PHP's
+  `file_get_contents` also reads `file:`, `data:` and `ftp:` URLs.
 - **No facade or published config.** The configuration comes from the environment, and an application can change
   it in `with_config` (`config.section_mut::<PushoverConfig>()`).
 

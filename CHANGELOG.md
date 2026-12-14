@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.2.0
+
+The API now reads like Laravel for Rust's own channels. Jobs queued by 0.1 still load: the stored JSON is the same.
+
+| 0.1 | 0.2 |
+| --- | --- |
+| `PushoverChannel` (`#[via(PushoverChannel)]`) | `Pushover` (`#[via(Pushover)]`); `PushoverChannel` stays as a deprecated alias |
+| `Pushover` (the API client) | `Client` |
+| `PushoverMessage::create(..)` | `PushoverMessage::new(..)` (`create` is deprecated) |
+| `priority(PushoverMessage::EMERGENCY_PRIORITY, Some(60), Some(600))` | `priority(Priority::Emergency { retry: 60, expire: 600 })` |
+| `message.format == PushoverMessage::FORMAT_HTML` | `message.format == Format::Html` |
+| `PushoverReceiver::with_user_key`, `with_group_key`, `with_application_token` | `user_key`, `group_key`, `token` (the old names are deprecated) |
+| `receiver.token()` | `receiver.application_token()` |
+| `ServiceCommunicationError`, `MissingApplicationToken`, `EmergencyNotificationRequiresRetryAndExpire` | `PushoverError::ServiceCommunication`, `::MissingApplicationToken`, `::EmergencyRequiresRetryAndExpire` |
+| `PushoverMessage::check`, `to_array` and `PushoverReceiver::to_array` | removed: an emergency without its times can't be built |
+
+- `PushoverMessage` is `#[non_exhaustive]`: read its fields, and build it with `new` and the methods.
+- `Priority::from_value(-2..=2, retry, expire)` takes the PHP package's numbers.
+
 ## v0.1.1
 
 - An image URL is streamed and abandoned as soon as it passes 2.5 MB or 30 seconds, instead of being read whole

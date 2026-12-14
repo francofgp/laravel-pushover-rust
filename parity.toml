@@ -57,42 +57,44 @@ tests = ["tests/queue.rs::a_queued_notification_is_sent_by_the_worker", "tests/q
 id = "receiver-user-key"
 upstream = "PushoverReceiver::withUserKey"
 status = "covered"
-tests = ["tests/receiver.rs::it_can_set_up_a_receiver_with_an_user_key"]
+tests = ["src/receiver.rs::tests::it_can_set_up_a_receiver_with_an_user_key"]
 
 [[ability]]
 id = "receiver-group-key"
 upstream = "PushoverReceiver::withGroupKey"
 status = "covered"
-tests = ["tests/receiver.rs::it_can_set_up_a_receiver_with_a_group_key"]
+tests = ["src/receiver.rs::tests::it_can_set_up_a_receiver_with_a_group_key"]
 
 [[ability]]
 id = "receiver-devices"
 upstream = "PushoverReceiver::toDevice with a device or an array (an array goes before the devices already added)"
 status = "covered"
-tests = ["tests/receiver.rs::it_can_send_the_message_to_a_single_device", "tests/receiver.rs::it_can_send_the_message_to_multiple_devices", "tests/receiver.rs::it_can_send_the_message_to_multiple_devices_using_an_array", "tests/receiver.rs::a_list_of_devices_goes_before_the_devices_already_added"]
+tests = ["src/receiver.rs::tests::it_can_send_the_message_to_a_single_device", "src/receiver.rs::tests::it_can_send_the_message_to_multiple_devices", "src/receiver.rs::tests::it_can_send_the_message_to_multiple_devices_using_an_array", "src/receiver.rs::tests::a_list_of_devices_goes_before_the_devices_already_added"]
 
 [[ability]]
 id = "receiver-token"
 upstream = "PushoverReceiver::withApplicationToken replaces the configured token"
 status = "covered"
-tests = ["tests/receiver.rs::it_can_set_the_application_token", "tests/receiver.rs::it_can_set_the_application_token_and_multiple_devices", "tests/channel.rs::it_can_send_a_pushover_notification_with_an_overridden_token"]
+tests = ["src/receiver.rs::tests::it_can_set_the_application_token", "src/receiver.rs::tests::it_can_set_the_application_token_and_multiple_devices", "tests/channel.rs::it_can_send_a_pushover_notification_with_an_overridden_token"]
 
 [[ability]]
 id = "receiver-to-array"
 upstream = "PushoverReceiver::toArray: user, device joined with commas, token"
 status = "covered"
-tests = ["tests/receiver.rs::it_can_set_the_application_token_and_multiple_devices"]
+tests = ["src/receiver.rs::tests::it_can_set_the_application_token_and_multiple_devices"]
 
 [[ability]]
 id = "message-content"
 upstream = "PushoverMessage::__construct, create and content"
 status = "covered"
-tests = ["tests/message.rs::it_can_accept_a_message_when_constructing_a_message", "tests/message.rs::it_can_create_a_message", "tests/message.rs::it_can_accept_a_message_when_creating_a_message", "tests/message.rs::it_can_set_content"]
+reason = "create is deprecated in favor of new, Rust's constructor name."
+tests = ["tests/message.rs::it_can_accept_a_message_when_constructing_a_message", "tests/message.rs::create_is_kept_for_php_muscle_memory", "tests/message.rs::it_can_set_content"]
 
 [[ability]]
 id = "message-format"
 upstream = "plain, html and monospace, with the FORMAT_* constants"
-status = "covered"
+status = "diverged"
+reason = "A Format enum in place of integer constants; the methods keep their names."
 tests = ["tests/message.rs::it_can_set_the_message_format_to_plain", "tests/message.rs::it_can_set_the_message_format_to_html", "tests/message.rs::it_can_set_the_message_format_to_monospace"]
 
 [[ability]]
@@ -124,15 +126,16 @@ tests = ["tests/message.rs::it_can_set_a_sound"]
 [[ability]]
 id = "message-priority"
 upstream = "priority with retry and expire, and the *_PRIORITY constants and shortcuts"
-status = "covered"
+status = "diverged"
+reason = "A Priority enum (Lowest, Low, Normal, High, Emergency { retry, expire }) in place of integer constants; the shortcut methods keep their names."
 tests = ["tests/message.rs::it_can_set_a_priority", "tests/message.rs::it_can_set_a_priority_with_retry_and_expire", "tests/message.rs::it_can_set_the_priority_to_the_lowest", "tests/message.rs::it_can_set_the_priority_to_low", "tests/message.rs::it_can_set_the_priority_to_normal", "tests/message.rs::it_can_set_the_priority_to_high", "tests/message.rs::it_can_set_the_priority_to_emergency"]
 
 [[ability]]
 id = "message-emergency-check"
 upstream = "An emergency priority without retry or expire throws EmergencyNotificationRequiresRetryAndExpire"
 status = "diverged"
-reason = "Checked by the channel's check when the notification is built, before anything is sent or queued, not by priority()."
-tests = ["tests/message.rs::it_cannot_set_priority_to_emergency_when_not_providing_a_retry_and_expiry_time", "tests/message.rs::an_emergency_needs_both_times", "tests/channel.rs::an_emergency_without_retry_and_expire_fails_before_sending"]
+reason = "Priority::Emergency holds retry and expire, so the invalid message can't be built. Priority::from_value, which takes PHP's numbers, returns PushoverError::EmergencyRequiresRetryAndExpire with PHP's message."
+tests = ["tests/message.rs::it_cannot_set_priority_to_emergency_when_not_providing_a_retry_and_expiry_time", "tests/message.rs::priorities_map_to_the_php_numbers", "tests/compat.rs::every_php_fixture_matches"]
 
 [[ability]]
 id = "message-callback"
@@ -150,7 +153,7 @@ tests = ["tests/message.rs::it_can_set_the_ttl"]
 id = "message-to-array"
 upstream = "PushoverMessage::toArray: the 14 parameters in order, html and monospace as 0 or 1"
 status = "covered"
-tests = ["tests/message.rs::to_array_lists_every_parameter_in_the_php_order"]
+tests = ["src/message.rs::tests::to_array_lists_every_parameter_in_the_php_order"]
 
 [[ability]]
 id = "image-attachment"

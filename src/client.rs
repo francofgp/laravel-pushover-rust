@@ -2,7 +2,7 @@ use std::fmt;
 
 use laravel::http::client;
 
-use crate::error::{CouldNotSendNotification, ServiceCommunicationError};
+use crate::error::{CouldNotSendNotification, PushoverError};
 use crate::image;
 
 /// Where the Pushover API receives messages.
@@ -11,15 +11,15 @@ pub const API_URL: &str = "https://api.pushover.net/1/messages.json";
 /// The largest image attachment the API accepts, in bytes (<https://pushover.net/api#attachments>).
 pub const IMAGE_SIZE_LIMIT: u64 = 2_621_440;
 
-/// A client for Pushover's messages API, with an application token.
+/// A client for Pushover's messages API, with an application token: the PHP package's `Pushover`.
 ///
 /// The channel uses it. Call it directly to send parameters of your own:
 ///
 /// ```no_run
 /// # async fn example() -> laravel::Result<()> {
-/// use laravel_pushover::Pushover;
+/// use laravel_pushover::Client;
 ///
-/// Pushover::new("azGDORePK8gMaC0QOYAMyEEuzJnyUi")
+/// Client::new("azGDORePK8gMaC0QOYAMyEEuzJnyUi")
 ///     .send([
 ///         ("user", Some("uQiRzpo4DXghDmr9QzzfQu27cmVRsG".to_owned())),
 ///         ("message", Some("Backup finished".to_owned())),
@@ -29,11 +29,11 @@ pub const IMAGE_SIZE_LIMIT: u64 = 2_621_440;
 /// # }
 /// ```
 #[derive(Clone)]
-pub struct Pushover {
+pub struct Client {
     token: String,
 }
 
-impl Pushover {
+impl Client {
     /// A client that sends with this application token.
     pub fn new(token: impl Into<String>) -> Self {
         Self { token: token.into() }
@@ -49,7 +49,7 @@ impl Pushover {
     /// # Errors
     ///
     /// [`CouldNotSendNotification`] when Pushover answers with a 4xx or 5xx status, and
-    /// [`ServiceCommunicationError`] when the request fails without an answer.
+    /// [`PushoverError::ServiceCommunication`] when the request fails without an answer.
     ///
     /// # Panics
     ///
@@ -92,7 +92,7 @@ impl Pushover {
             request = request.attach("attachment", attachment);
         }
 
-        let response = request.await.map_err(ServiceCommunicationError::communication_failed)?;
+        let response = request.await.map_err(PushoverError::ServiceCommunication)?;
 
         if response.failed() {
             return Err(CouldNotSendNotification::service_responded_with_an_error(response).into());
@@ -102,8 +102,8 @@ impl Pushover {
     }
 }
 
-impl fmt::Debug for Pushover {
+impl fmt::Debug for Client {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Pushover").field("token", &"[redacted]").finish()
+        f.debug_struct("Client").field("token", &"[redacted]").finish()
     }
 }

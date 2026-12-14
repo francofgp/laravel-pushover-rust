@@ -31,7 +31,7 @@ Application::configure()
 
 | Package | Laravel for Rust | Rust |
 | --- | --- | --- |
-| 0.1 | 0.3 | 1.99 or later |
+| 0.2, 0.1 | 0.3 | 1.99 or later |
 
 ### Setting up your Pushover account
 
@@ -44,19 +44,19 @@ PUSHOVER_TOKEN=azGDORePK8gMaC0QOYAMyEEuzJnyUi
 
 ## Usage
 
-Build the message in a `#[via(PushoverChannel)]` method of your notification:
+Build the message in a `#[via(Pushover)]` method of your notification:
 
 ```rust
 use laravel::notification;
-use laravel_pushover::{PushoverChannel, PushoverMessage};
+use laravel_pushover::{Pushover, PushoverMessage};
 
 pub struct InvoicePaid;
 
 #[notification]
 impl InvoicePaid {
-    #[via(PushoverChannel)]
+    #[via(Pushover)]
     fn pushover(&self, _user: &User) -> PushoverMessage {
-        PushoverMessage::create("The invoice has been paid.")
+        PushoverMessage::new("The invoice has been paid.")
             .title("Invoice paid")
             .sound("incoming")
             .low_priority()
@@ -65,14 +65,14 @@ impl InvoicePaid {
 }
 ```
 
-Tell Laravel where your notifiable receives Pushover messages by implementing `Receives<PushoverChannel>`. Usually
+Tell Laravel where your notifiable receives Pushover messages by implementing `Receives<Pushover>`. Usually
 this is the `User` model, with a `pushover_key` column the user can edit:
 
 ```rust
 use laravel::notification::Receives;
-use laravel_pushover::{PushoverChannel, PushoverReceiver};
+use laravel_pushover::{Pushover, PushoverReceiver};
 
-impl Receives<PushoverChannel> for User {
+impl Receives<Pushover> for User {
     fn route(&self) -> Option<PushoverReceiver> {
         self.pushover_key.as_ref().map(Into::into)
     }
@@ -95,7 +95,7 @@ To send to specific devices, return a `PushoverReceiver`:
 ```rust
 fn route(&self) -> Option<PushoverReceiver> {
     Some(
-        PushoverReceiver::with_user_key("pushover-key")
+        PushoverReceiver::user_key("pushover-key")
             .to_device("iphone")
             .to_device("desktop"),
         // or: .to_device(["iphone", "desktop"])
@@ -107,7 +107,7 @@ To replace the configured application token, for example because each user has t
 
 ```rust
 fn route(&self) -> Option<PushoverReceiver> {
-    Some(PushoverReceiver::with_user_key("pushover-key").with_application_token("app-token"))
+    Some(PushoverReceiver::user_key("pushover-key").token("app-token"))
 }
 ```
 
@@ -115,7 +115,7 @@ To send to a Pushover group:
 
 ```rust
 fn route(&self) -> Option<PushoverReceiver> {
-    Some(PushoverReceiver::with_group_key("pushover-group-key"))
+    Some(PushoverReceiver::group_key("pushover-group-key"))
 }
 ```
 
@@ -123,7 +123,7 @@ fn route(&self) -> Option<PushoverReceiver> {
 
 | Method | Description |
 | --- | --- |
-| `content(message)` | The message text. `create(message)` and `new(message)` set it too. |
+| `content(message)` | The message text, which `new(message)` sets too. |
 | `html()` | Sends the message as [HTML](https://pushover.net/api#html). |
 | `monospace()` | Sends the message in a monospace font. |
 | `plain()` | Sends the message as plain text, the default. |
@@ -132,17 +132,16 @@ fn route(&self) -> Option<PushoverReceiver> {
 | `url(url, title)` | A [supplementary URL](https://pushover.net/api#urls) and its title, which may be `""`. |
 | `sound(sound)` | The [notification sound](https://pushover.net/api#sounds). |
 | `image(image)` | A path or URL of an image to attach. A relative path is read from the application's base path. If the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it. A URL is downloaded by your server, as in PHP, so only pass URLs you trust; the download stops at 2.5 MB or after 30 seconds. |
-| `priority(priority, retry, expire)` | The priority, and for an emergency, the retry and expiry times in seconds (`Option<i64>`). The values are constants: `PushoverMessage::LOWEST_PRIORITY`, `LOW_PRIORITY`, `NORMAL_PRIORITY`, `HIGH_PRIORITY` and `EMERGENCY_PRIORITY`. |
-| `lowest_priority()` | Sets the priority to the lowest. |
-| `low_priority()` | Sets the priority to low. |
-| `normal_priority()` | Sets the priority to normal. |
-| `high_priority()` | Sets the priority to high. |
-| `emergency_priority(retry, expire)` | Sets the priority to emergency, with the retry and expiry times in seconds. |
+| `priority(priority)` | A `Priority`: `Lowest`, `Low`, `Normal`, `High` or `Emergency { retry, expire }`, with the retry and expiry times in seconds. `Priority::from_value(-2..=2, retry, expire)` takes PHP's numbers. |
+| `lowest_priority()` | Set the priority to the lowest. |
+| `low_priority()` | Set the priority to low. |
+| `normal_priority()` | Set the priority to normal. |
+| `high_priority()` | Set the priority to high. |
+| `emergency_priority(retry, expire)` | Set the priority to emergency, with the retry and expiry times in seconds. |
 | `callback(url)` | A public URL that Pushover calls when the user acknowledges an emergency message. |
 | `ttl(seconds)` | The [time to live](https://pushover.net/api#ttl), after which the message is deleted from the devices it reached. Pushover ignores it for emergency messages. |
 
-An emergency message without its retry and expiry times fails the send with
-`EmergencyNotificationRequiresRetryAndExpire` before anything is sent or queued.
+An emergency message can't be built without its retry and expiry times: `Priority::Emergency` holds them.
 
 ### Errors and failures
 
@@ -166,19 +165,19 @@ An emergency message without its retry and expiry times fails the send with
   retried. The event isn't `Queueable`, so its listeners run when it's dispatched: a queued listener's payload isn't
   encrypted, and the receiver can hold an application token. A listener that needs the queue can dispatch a job
   of its own with what it needs from the event.
-- Without `PUSHOVER_TOKEN` and without a token on the receiver, the send fails with `MissingApplicationToken`
+- Without `PUSHOVER_TOKEN` and without a token on the receiver, the send fails with `PushoverError::MissingApplicationToken`
   before calling Pushover.
 - A key of the wrong length and a missing token fail every attempt, but a queued notification still retries them
   like any other error: Laravel for Rust 0.3 gives packages no way to mark an error as final.
 
 ### Sending without a notification
 
-`Pushover` is the API client the channel uses. Call it to send parameters of your own:
+`Client` is the API client the channel uses (PHP's `Pushover`). Call it to send parameters of your own:
 
 ```rust
-use laravel_pushover::Pushover;
+use laravel_pushover::Client;
 
-Pushover::new(token)
+Client::new(token)
     .send([
         ("user", Some(user_key)),
         ("message", Some("Backup finished".to_owned())),
@@ -196,7 +195,7 @@ let notifications = notification::fake();
 // ...
 
 notifications.assert_sent_to_where::<InvoicePaid>(&user, |sent| {
-    sent.message::<PushoverChannel>()
+    sent.message::<Pushover>()
         .is_some_and(|message| message.title.as_deref() == Some("Invoice paid"))
 });
 ```
@@ -206,10 +205,13 @@ notifications.assert_sent_to_where::<InvoicePaid>(&user, |sent| {
 | PHP | Rust |
 | --- | --- |
 | `'pushover' => ['token' => env('…')]` in `config/services.php`, with an environment variable of your choice | `PUSHOVER_TOKEN`, read by `PushoverServiceProvider` |
-| `via()` returns `[PushoverChannel::class]` | `#[via(PushoverChannel)]` on the method that builds the message |
+| `via()` returns `[PushoverChannel::class]` | `#[via(Pushover)]` on the method that builds the message |
 | `toPushover($notifiable)` | that method |
-| `routeNotificationForPushover()` returns a key or a `PushoverReceiver` | `Receives<PushoverChannel>::route` returns `Option<PushoverReceiver>` (a key converts with `.into()`) |
-| `PushoverMessage::create('…')->lowPriority()` | `PushoverMessage::create("…").low_priority()` |
+| `routeNotificationForPushover()` returns a key or a `PushoverReceiver` | `Receives<Pushover>::route` returns `Option<PushoverReceiver>` (a key converts with `.into()`) |
+| `PushoverMessage::create('…')->lowPriority()` | `PushoverMessage::new("…").low_priority()` |
+| `->priority(PushoverMessage::EMERGENCY_PRIORITY, 60, 600)` | `.priority(Priority::Emergency { retry: 60, expire: 600 })` or `.emergency_priority(60, 600)` |
+| `PushoverReceiver::withUserKey('…')->withApplicationToken('…')` | `PushoverReceiver::user_key("…").token("…")` |
+| `Pushover` (the API client) | `Client` |
 | `NotificationFailed` listener | `PushoverNotificationFailed` listener |
 
 ## Differences from the PHP package
@@ -224,11 +226,17 @@ notifications.assert_sent_to_where::<InvoicePaid>(&user, |sent| {
 - **Encoding.** The parameters, their order and their values are the PHP package's, including the empty ones. PHP
   always sends them as `multipart/form-data`; the port sends them URL-encoded unless there's an image, because
   Laravel's HTTP client only builds a multipart body around a file. Pushover accepts both.
-- **Emergency check.** PHP throws `EmergencyNotificationRequiresRetryAndExpire` from `priority()`; the port checks
-  the message when the notification is built, before anything is sent or queued, with the same message.
+- **Priorities.** PHP takes any number and throws `EmergencyNotificationRequiresRetryAndExpire` from `priority()`
+  for an emergency without its times. The port's `Priority` enum can't hold that, and `Priority::from_value`
+  returns `PushoverError::EmergencyRequiresRetryAndExpire`, with PHP's message, for it and for numbers outside -2 to 2.
+- **Errors.** `CouldNotSendNotification` keeps its PHP name. `ServiceCommunicationError` is
+  `PushoverError::ServiceCommunication`, with the same message.
+- **Names.** The channel is `Pushover` (PHP's `PushoverChannel`) and the API client is `Client` (PHP's `Pushover`),
+  as Laravel for Rust names channels after the service. Methods follow Rust's conventions: `new` instead of `create`,
+  and `user_key`, `group_key` and `token` instead of `withUserKey`, `withGroupKey` and `withApplicationToken`.
 - **Token.** PHP reads `services.pushover.token` and fails with a `TypeError` when it's missing, even if the
   receiver has a token. The port reads `PUSHOVER_TOKEN`, accepts a receiver's token alone, and fails with
-  `MissingApplicationToken` when there's neither.
+  `PushoverError::MissingApplicationToken` when there's neither.
 - **Images.** PHP reads a relative path from the working directory and detects the type with `exif_imagetype`. The
   port reads it from the application's base path and detects the same types from the file's first bytes, except
   WBMP and XBM, which have no signature. PHP downloads an image URL three times (size, type, contents); the port

@@ -6,7 +6,7 @@ use std::time::Duration;
 use laravel::http::client::{self, Attachment};
 use laravel::stream::TryStreamExt;
 
-use crate::pushover::IMAGE_SIZE_LIMIT;
+use crate::client::IMAGE_SIZE_LIMIT;
 
 /// The attachment for the image at `image`, a path or a URL, or `None` when it can't be read, is
 /// too large or isn't an image. A relative path is read from the application's base path.

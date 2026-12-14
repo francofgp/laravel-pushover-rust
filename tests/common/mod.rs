@@ -4,7 +4,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::notification;
 use laravel::notification::Receives;
 use laravel::testing::prelude::*;
-use laravel_pushover::{PushoverChannel, PushoverMessage, PushoverReceiver, PushoverServiceProvider};
+use laravel_pushover::{Pushover, PushoverMessage, PushoverReceiver, PushoverServiceProvider};
 
 /// A key of the length Pushover's user and group keys have, as in the PHP package's tests.
 pub const KEY: &str = "pushover-key-30characters-long";
@@ -45,7 +45,7 @@ impl User {
     }
 }
 
-impl Receives<PushoverChannel> for User {
+impl Receives<Pushover> for User {
     fn route(&self) -> Option<PushoverReceiver> {
         self.route.clone()
     }
@@ -64,7 +64,7 @@ impl Alert {
 
 #[notification]
 impl Alert {
-    #[via(PushoverChannel)]
+    #[via(Pushover)]
     fn pushover(&self, _user: &User) -> PushoverMessage {
         self.message.clone()
     }

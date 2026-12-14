@@ -73,60 +73,44 @@ impl StdError for CouldNotSendNotification {
     }
 }
 
-/// The request to Pushover failed without a response, such as when the host can't be reached.
-///
-/// The channel reports it with a [`PushoverNotificationFailed`](crate::PushoverNotificationFailed)
-/// event instead of failing the send, as the PHP package does.
+/// The other ways a Pushover send can fail. Each variant has the message of the PHP exception it
+/// stands for.
 #[derive(Debug)]
-pub struct ServiceCommunicationError {
-    message: String,
-    source: Option<client::Error>,
+#[non_exhaustive]
+pub enum PushoverError {
+    /// The request failed without a response, such as when the host can't be reached: PHP's
+    /// `ServiceCommunicationError`. The channel reports it with a
+    /// [`PushoverNotificationFailed`](crate::PushoverNotificationFailed) event instead of failing the
+    /// send, as the PHP package does.
+    ServiceCommunication(client::Error),
+    /// An emergency priority needs a retry and an expiry time: PHP's
+    /// `EmergencyNotificationRequiresRetryAndExpire`.
+    EmergencyRequiresRetryAndExpire,
+    /// Neither the configuration nor the receiver has an application token.
+    MissingApplicationToken,
 }
 
-impl ServiceCommunicationError {
-    /// The request failed with this error.
-    pub fn communication_failed(error: client::Error) -> Self {
-        Self {
-            message: format!("The communication with Pushover failed because `0 - {error}`"),
-            source: Some(error),
+impl fmt::Display for PushoverError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ServiceCommunication(error) => {
+                write!(f, "The communication with Pushover failed because `0 - {error}`")
+            }
+            Self::EmergencyRequiresRetryAndExpire => {
+                f.write_str("Priority set to emergency, but no retry or expire time supplied.")
+            }
+            Self::MissingApplicationToken => f.write_str(
+                "Pushover has no application token: set PUSHOVER_TOKEN, or give the receiver one with `token`.",
+            ),
         }
     }
 }
 
-impl fmt::Display for ServiceCommunicationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl StdError for ServiceCommunicationError {
+impl StdError for PushoverError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source.as_ref().map(|error| error as &(dyn StdError + 'static))
+        match self {
+            Self::ServiceCommunication(error) => Some(error),
+            _ => None,
+        }
     }
 }
-
-/// An emergency message needs a retry and an expiry time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmergencyNotificationRequiresRetryAndExpire;
-
-impl fmt::Display for EmergencyNotificationRequiresRetryAndExpire {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Priority set to emergency, but no retry or expire time supplied.")
-    }
-}
-
-impl StdError for EmergencyNotificationRequiresRetryAndExpire {}
-
-/// Neither the configuration nor the receiver has an application token.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MissingApplicationToken;
-
-impl fmt::Display for MissingApplicationToken {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            "Pushover has no application token: set PUSHOVER_TOKEN, or give the receiver one with `with_application_token`.",
-        )
-    }
-}
-
-impl StdError for MissingApplicationToken {}

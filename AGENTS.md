@@ -16,11 +16,13 @@ and evidence: `../Workbench/projects/laravel-rust/2026-12-primer-port/`.
 
 ## Structure
 
-- `src/channel.rs`: `PushoverChannel`, the `#[notification::channel(name = "pushover")]`. Its `send` mirrors PHP's
-  `PushoverChannel::send`; `check` validates the emergency priority.
-- `src/pushover.rs`: `Pushover`, the API client (PHP's `Pushover`). `src/image.rs`: the image attachment.
-- `src/message.rs`, `src/receiver.rs`: `PushoverMessage` and `PushoverReceiver`, same methods as PHP in snake_case.
-- `src/error.rs`: the PHP exceptions as error types. `src/event.rs`: `PushoverNotificationFailed`.
+- `src/channel.rs`: `Pushover`, the `#[notification::channel(name = "pushover")]` (PHP's `PushoverChannel`). Its
+  `send` mirrors PHP's `PushoverChannel::send`.
+- `src/client.rs`: `Client`, the API client (PHP's `Pushover`). `src/image.rs`: the image attachment.
+- `src/message.rs`, `src/receiver.rs`: `PushoverMessage` (with the `Priority` and `Format` enums) and
+  `PushoverReceiver`. Method names follow PHP's in snake_case, except where Laravel for Rust has its own convention
+  (`new`, `user_key`, `token`). The JSON a queued notification stores must keep 0.1's shape (`Stored`).
+- `src/error.rs`: `CouldNotSendNotification` and `PushoverError`. `src/event.rs`: `PushoverNotificationFailed`.
 - `src/config.rs`: `PushoverConfig` (`PUSHOVER_TOKEN`) and `PushoverServiceProvider`.
 - `tests/`: one file per PHP test class plus `queue.rs`; `tests/common` builds the test application.
 - `compat/`: the PHP generator of `compat/fixtures/*.json` and `run.sh`. Don't edit the fixtures by hand: regenerate them.

@@ -6,13 +6,13 @@ use common::{fields, pairs};
 use laravel::http::Method;
 use laravel::http::client;
 use laravel::testing::prelude::*;
-use laravel_pushover::{API_URL, CouldNotSendNotification, IMAGE_SIZE_LIMIT, Pushover, ServiceCommunicationError};
+use laravel_pushover::{API_URL, Client, CouldNotSendNotification, IMAGE_SIZE_LIMIT, PushoverError};
 use serde_json::json;
 
 const TOKEN: &str = "new-application-token-12345678";
 
-fn pushover() -> Pushover {
-    Pushover::new(TOKEN)
+fn pushover() -> Client {
+    Client::new(TOKEN)
 }
 
 /// A directory under the system's temp directory, removed when dropped, even if the test fails.
@@ -163,7 +163,10 @@ async fn it_throws_an_exception_when_pushover_returns_nothing(_app: Application)
 
     let error = pushover().send(no_params()).await.unwrap_err();
 
-    assert!(error.is::<ServiceCommunicationError>());
+    assert!(matches!(
+        error.downcast_ref(),
+        Some(PushoverError::ServiceCommunication(_))
+    ));
     assert!(
         error
             .to_string()

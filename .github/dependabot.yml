@@ -1,6 +1,8 @@
 version: 2
 updates:
-  - package-ecosystem: cargo
+  # laravel-rust updates skip the 7-day cooldown: the package-port directory ranks ports two framework
+  # releases behind lower, and the framework releases every few days. CI checks each update.
+  - package-ecosystem: cargo # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: daily

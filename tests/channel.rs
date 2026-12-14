@@ -98,6 +98,53 @@ async fn it_does_not_send_a_message_when_the_key_is_empty(_app: Application) -> 
 }
 
 #[laravel::test(app = common::create)]
+async fn a_key_of_zero_is_falsy_like_in_php(_app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+
+    notification::to(&User::with_key("0"))
+        .send(Alert::new(PushoverMessage::create("text")))
+        .await?;
+
+    http.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_length_counts_bytes_like_strlen(_app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    let fifteen_two_byte_characters = "é".repeat(15);
+    let thirty_characters = "é".repeat(30);
+
+    notification::to(&User::with_key(&fifteen_two_byte_characters))
+        .send(Alert::new(PushoverMessage::create("text")))
+        .await?;
+    let error = notification::to(&User::with_key(&thirty_characters))
+        .send(Alert::new(PushoverMessage::create("text")))
+        .await
+        .unwrap_err();
+
+    http.assert_sent_count(1);
+    assert!(error.is::<CouldNotSendNotification>());
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn an_empty_key_from_a_constructor_is_sent_like_in_php(_app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+
+    notification::to(&User::with_receiver(PushoverReceiver::with_user_key("")))
+        .send(Alert::new(PushoverMessage::create("text")))
+        .await?;
+
+    let [request] = http.sent().try_into().unwrap();
+    assert_eq!(request.data()["user"], "");
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn a_plain_key_must_be_30_characters_long(_app: Application) {
     let http = client::fake();
 

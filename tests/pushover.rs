@@ -15,6 +15,23 @@ fn pushover() -> Pushover {
     Pushover::new(TOKEN)
 }
 
+/// A directory under the system's temp directory, removed when dropped, even if the test fails.
+struct TempDir(std::path::PathBuf);
+
+impl TempDir {
+    fn new(test: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("laravel-pushover-{test}-{}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
 fn no_params() -> Vec<(&'static str, Option<String>)> {
     Vec::new()
 }
@@ -225,16 +242,14 @@ async fn it_sends_without_the_image_when_it_is_not_an_image(_app: Application) -
 #[laravel::test(app = common::create)]
 async fn it_sends_without_the_image_when_the_file_is_too_large(_app: Application) -> laravel::Result<()> {
     let http = client::fake();
-    let dir = std::env::temp_dir().join(format!("laravel-pushover-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("large.png");
+    let dir = TempDir::new("too-large");
+    let path = dir.0.join("large.png");
     let mut contents = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/pixel.png")).unwrap();
     contents.resize(IMAGE_SIZE_LIMIT as usize + 1, 0);
     std::fs::write(&path, contents).unwrap();
 
     pushover().send([("image", Some(path.display().to_string()))]).await?;
 
-    std::fs::remove_dir_all(&dir).ok();
     let [request] = http.sent().try_into().unwrap();
     assert!(request.files().is_empty());
 

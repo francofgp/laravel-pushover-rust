@@ -131,7 +131,7 @@ fn route(&self) -> Option<PushoverReceiver> {
 | `time(timestamp)` | A Unix timestamp (`i64`) or a `laravel::time::Timestamp`. |
 | `url(url, title)` | A [supplementary URL](https://pushover.net/api#urls) and its title, which may be `""`. |
 | `sound(sound)` | The [notification sound](https://pushover.net/api#sounds). |
-| `image(image)` | A path or URL of an image to attach. A relative path is read from the application's base path. If the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it. |
+| `image(image)` | A path or URL of an image to attach. A relative path is read from the application's base path. If the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it. A URL is downloaded by your server, as in PHP, so only pass URLs you trust: the download is read whole before its size is checked, within the HTTP client's timeout. |
 | `priority(priority, retry, expire)` | The priority, and for an emergency, the retry and expiry times in seconds (`Option<i64>`). The values are constants: `PushoverMessage::LOWEST_PRIORITY`, `LOW_PRIORITY`, `NORMAL_PRIORITY`, `HIGH_PRIORITY` and `EMERGENCY_PRIORITY`. |
 | `lowest_priority()` | Sets the priority to the lowest. |
 | `low_priority()` | Sets the priority to low. |
@@ -162,8 +162,13 @@ An emergency message without its retry and expiry times fails the send with
   }
   ```
 
+  The event isn't `Queueable`, so its listeners run when it's dispatched: a queued listener's payload isn't
+  encrypted, and the receiver can hold an application token. A listener that needs the queue can dispatch a job
+  of its own with what it needs from the event.
 - Without `PUSHOVER_TOKEN` and without a token on the receiver, the send fails with `MissingApplicationToken`
   before calling Pushover.
+- A key of the wrong length and a missing token fail every attempt, but a queued notification still retries them
+  like any other error: Laravel for Rust 0.3 gives packages no way to mark an error as final.
 
 ### Sending without a notification
 
@@ -199,7 +204,7 @@ notifications.assert_sent_to_where::<InvoicePaid>(&user, |sent| {
 
 | PHP | Rust |
 | --- | --- |
-| `'pushover' => ['token' => env('PUSHOVER_TOKEN')]` in `config/services.php` | `PUSHOVER_TOKEN`, read by `PushoverServiceProvider` |
+| `'pushover' => ['token' => env('…')]` in `config/services.php`, with an environment variable of your choice | `PUSHOVER_TOKEN`, read by `PushoverServiceProvider` |
 | `via()` returns `[PushoverChannel::class]` | `#[via(PushoverChannel)]` on the method that builds the message |
 | `toPushover($notifiable)` | that method |
 | `routeNotificationForPushover()` returns a key or a `PushoverReceiver` | `Receives<PushoverChannel>::route` returns `Option<PushoverReceiver>` (a key converts with `.into()`) |

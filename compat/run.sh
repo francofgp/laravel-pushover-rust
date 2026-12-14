@@ -16,8 +16,13 @@ cd "$ROOT"
 $COMPOSER_CMD --working-dir=compat/php install --no-interaction --no-progress --quiet
 $PHP_CMD compat/php/generate.php
 
-if ! git diff --exit-code -- compat/fixtures || [ -n "$(git ls-files --others --exclude-standard compat/fixtures)" ]; then
-	echo "FAIL: the PHP package no longer produces the committed fixtures (see the diff above)." >&2
+# Compares against HEAD, so fixtures that were regenerated and staged still count as a change.
+changes=$(git status --porcelain=v1 --untracked-files=all -- compat/fixtures)
+if [ -n "$changes" ]; then
+	git --no-pager diff HEAD -- compat/fixtures
+	printf '%s
+' "$changes"
+	echo "FAIL: the PHP package no longer produces the committed fixtures (see above)." >&2
 	exit 1
 fi
 echo "ok: the fixtures match the PHP package"

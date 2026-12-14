@@ -33,10 +33,39 @@ fn fixtures() -> Vec<Value> {
         .collect();
     paths.sort();
 
-    paths
+    let fixtures: Vec<Value> = paths
         .iter()
         .map(|path| serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap())
-        .collect()
+        .collect();
+
+    let cases: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("compat/cases.json")).unwrap(),
+    )
+    .unwrap();
+    let mut expected: Vec<&str> = cases.iter().map(|case| case["name"].as_str().unwrap()).collect();
+    let mut found: Vec<&str> = fixtures
+        .iter()
+        .map(|fixture| fixture["name"].as_str().unwrap())
+        .collect();
+    expected.sort_unstable();
+    found.sort_unstable();
+    assert_eq!(
+        found, expected,
+        "every case in compat/cases.json has a fixture; run compat/run.sh"
+    );
+
+    fixtures
+}
+
+/// The contents of the image the case's message attaches, read from the repository.
+fn image_contents(case: &Value) -> Option<Vec<u8>> {
+    let image = case["message"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_array)
+        .find(|call| call[0] == "image")?;
+
+    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(image[1].as_str()?)).ok()
 }
 
 fn str_arg(call: &[Value], index: usize) -> String {
@@ -170,6 +199,8 @@ async fn every_php_fixture_matches(_app: Application) {
             (Value::Null, Some(_)) => panic!("{name}: PHP sent nothing, Rust sent a request"),
             (expected, None) => panic!("{name}: PHP sent {expected}, Rust sent nothing"),
             (expected, Some(request)) => {
+                assert_eq!(request.method().as_str(), expected["method"], "{name}: method");
+                assert_eq!(request.url(), expected["url"], "{name}: url");
                 let expected_fields: Vec<(String, String)> = expected["fields"]
                     .as_array()
                     .unwrap()
@@ -209,6 +240,14 @@ async fn every_php_fixture_matches(_app: Application) {
                     })
                     .collect();
                 assert_eq!(files, expected_files, "{name}: files");
+
+                if let Some(file) = request.files().first() {
+                    assert_eq!(
+                        Some(file.contents().to_vec()),
+                        image_contents(&case),
+                        "{name}: attachment bytes"
+                    );
+                }
             }
         }
 
@@ -248,6 +287,8 @@ async fn every_php_fixture_matches(_app: Application) {
         assert_eq!(dispatched.len(), expected_events.len(), "{name}: failure events");
 
         for (event, expected) in dispatched.iter().zip(expected_events) {
+            assert_eq!(expected["class"], "NotificationFailed", "{name}: PHP's event");
+            assert_eq!(expected["channel"], "pushover", "{name}: PHP's channel");
             let php = expected["data"][0].as_str().unwrap();
             let prefix = &php[..php.find(" - ").unwrap() + " - ".len()];
             assert!(

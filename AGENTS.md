@@ -8,7 +8,7 @@ and evidence: `../Workbench/projects/laravel-rust/2026-12-primer-port/`.
 
 - `cargo fmt --check` · `cargo clippy --locked --all-targets -- -D warnings` · `cargo test --locked` before committing.
   CI runs them on Linux, Windows and macOS with stable and the MSRV (1.99), plus `cargo doc` with `-D warnings`,
-  `cargo publish --dry-run`, `cargo deny check` and the PHP fixtures check (`compat/run.sh`, needs PHP 8.4 and Composer).
+  `cargo publish --dry-run`, `cargo deny check` and the PHP fixtures check (`compat/run.sh`, needs PHP 8.3+ with `exif`, and Composer).
   `.github/workflows/nightly.yml` tests against laravel-rust's 0.x branch every night.
 - Actions are pinned by commit SHA with the version in a comment; Dependabot updates them and `laravel-rust`.
 - New dependencies: exact need only, a version published at least 7 days ago (security fixes excepted), and

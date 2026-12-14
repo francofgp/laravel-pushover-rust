@@ -29,16 +29,16 @@ tests = ["tests/channel.rs::it_can_send_a_message_to_pushover_using_a_pushover_r
 
 [[ability]]
 id = "channel-no-route"
-upstream = "No route (or an empty one) sends nothing"
+upstream = "No route, or a falsy one (\"\" or \"0\"), sends nothing"
 status = "covered"
-tests = ["tests/channel.rs::it_does_not_send_a_message_when_notifiable_does_not_have_a_route", "tests/channel.rs::it_does_not_send_a_message_when_the_key_is_empty"]
+tests = ["tests/channel.rs::it_does_not_send_a_message_when_notifiable_does_not_have_a_route", "tests/channel.rs::it_does_not_send_a_message_when_the_key_is_empty", "tests/channel.rs::a_key_of_zero_is_falsy_like_in_php"]
 
 [[ability]]
 id = "channel-key-length"
 upstream = "A key given as a string must be 30 characters long (CouldNotSendNotification::pushoverKeyHasWrongLength)"
 status = "diverged"
 reason = "The channel doesn't receive the notifiable, so the message is the one PHP gives an anonymous notifiable."
-tests = ["tests/channel.rs::a_plain_key_must_be_30_characters_long", "tests/channel.rs::a_receiver_built_with_a_constructor_skips_the_length_check"]
+tests = ["tests/channel.rs::a_plain_key_must_be_30_characters_long", "tests/channel.rs::a_receiver_built_with_a_constructor_skips_the_length_check", "tests/channel.rs::the_length_counts_bytes_like_strlen", "tests/channel.rs::an_empty_key_from_a_constructor_is_sent_like_in_php"]
 
 [[ability]]
 id = "channel-failed-event"
@@ -51,7 +51,7 @@ tests = ["tests/channel.rs::it_fires_a_notification_failed_event_when_the_commun
 id = "queued-notifications"
 upstream = "Queued notifications (ShouldQueue) send through the channel on a worker"
 status = "covered"
-tests = ["tests/queue.rs::a_queued_notification_is_sent_by_the_worker", "tests/queue.rs::the_configured_token_is_read_by_the_worker", "tests/queue.rs::a_refusal_fails_the_job_without_retrying", "tests/queue.rs::a_server_error_is_retried_later"]
+tests = ["tests/queue.rs::a_queued_notification_is_sent_by_the_worker", "tests/queue.rs::a_queued_notification_attaches_its_image_on_the_worker", "tests/queue.rs::the_configured_token_is_read_by_the_worker", "tests/queue.rs::a_refusal_fails_the_job_without_retrying", "tests/queue.rs::a_server_error_is_retried_later"]
 
 [[ability]]
 id = "receiver-user-key"
@@ -188,8 +188,9 @@ tests = ["tests/pushover.rs::it_throws_an_exception_when_pushover_returns_an_err
 
 [[ability]]
 id = "client-communication-error"
-upstream = "No response throws ServiceCommunicationError"
+upstream = "No response, or any other failure of the request, throws ServiceCommunicationError"
 status = "covered"
+reason = "PHP's test for a non-Guzzle exception has no separate counterpart: every failure of Laravel's HTTP client takes the same path."
 tests = ["tests/pushover.rs::it_throws_an_exception_when_pushover_returns_nothing"]
 
 [[ability]]

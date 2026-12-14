@@ -51,7 +51,8 @@ impl PushoverChannel {
 /// Sends the message as the PHP package's `PushoverChannel::send` does.
 async fn deliver(receiver: PushoverReceiver, message: PushoverMessage) -> laravel::Result<()> {
     if receiver.is_plain_key() {
-        if receiver.key().is_empty() {
+        // PHP skips a falsy route: an empty string or "0".
+        if receiver.key().is_empty() || receiver.key() == "0" {
             return Ok(());
         }
 

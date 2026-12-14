@@ -77,7 +77,7 @@ pub fn fields(request: &laravel::http::client::Request) -> Vec<(String, String)>
         .as_object()
         .expect("the request has form fields")
         .iter()
-        .map(|(name, value)| (name.clone(), value.as_str().unwrap_or_default().to_owned()))
+        .map(|(name, value)| (name.clone(), value.as_str().expect("a text form field").to_owned()))
         .collect()
 }
 

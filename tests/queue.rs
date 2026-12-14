@@ -58,6 +58,25 @@ async fn a_queued_notification_is_sent_by_the_worker(app: Application) -> larave
 }
 
 #[laravel::test(app = create)]
+async fn a_queued_notification_attaches_its_image_on_the_worker(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+
+    notification::to(&User::with_key(KEY))
+        .queue(Alert::new(
+            PushoverMessage::create("With an image").image("tests/fixtures/pixel.png"),
+        ))
+        .await?;
+
+    app.command("queue:work --stop-when-empty").await.assert_successful();
+
+    let [request] = http.sent().try_into().unwrap();
+    assert!(request.has_file("attachment", "pixel.png"));
+    assert!(request.data().get("image").is_none());
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_refusal_fails_the_job_without_retrying(app: Application) -> laravel::Result<()> {
     let http = client::fake().with(
         "api.pushover.net/*",

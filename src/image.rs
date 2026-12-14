@@ -9,8 +9,13 @@ use crate::pushover::IMAGE_SIZE_LIMIT;
 /// The attachment for the image at `image`, a path or a URL, or `None` when it can't be read, is
 /// too large or isn't an image. A relative path is read from the application's base path.
 pub(crate) async fn attachment(image: &str) -> Option<Attachment> {
-    let contents = match local_file(image) {
-        Some(path) => read_file(&path)?,
+    let path = image.to_owned();
+    let local = laravel::task::spawn_blocking(move || local_file(&path).map(|path| read_file(&path)))
+        .await
+        .ok()?;
+
+    let contents = match local {
+        Some(contents) => contents?,
         None => download(image).await?,
     };
 
@@ -59,11 +64,12 @@ async fn download(url: &str) -> Option<Vec<u8>> {
     (contents.len() as u64 <= IMAGE_SIZE_LIMIT).then_some(contents)
 }
 
-/// The file name, as PHP's `basename` gives it.
+/// The file name, as PHP's `basename` gives it: after the last `/`, or also `\` on Windows.
 fn basename(image: &str) -> String {
-    let trimmed = image.trim_end_matches(['/', '\\']);
+    let separators: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+    let trimmed = image.trim_end_matches(separators);
 
-    trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed).to_owned()
+    trimmed.rsplit(separators).next().unwrap_or(trimmed).to_owned()
 }
 
 /// The content type of an image, from its first bytes, for the types PHP's `exif_imagetype`
@@ -168,5 +174,11 @@ mod tests {
         assert_eq!(basename("https://example.com/a/b.jpg?size=2"), "b.jpg?size=2");
         assert_eq!(basename("photo.png"), "photo.png");
         assert_eq!(basename("images/"), "images");
+        let expected = if cfg!(windows) {
+            "photo.png"
+        } else {
+            r"C:\images\photo.png"
+        };
+        assert_eq!(basename(r"C:\images\photo.png"), expected);
     }
 }

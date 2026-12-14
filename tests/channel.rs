@@ -1,4 +1,4 @@
-//! The PHP package's `PushoverChannelTest`, `IntegrationTest` and `PushoverServiceProviderTest`,
+//! The PHP package's `PushoverTest`, `IntegrationTest` and `PushoverServiceProviderTest`,
 //! through notifications sent by the application.
 
 mod common;
@@ -8,14 +8,12 @@ use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{event, notification};
 use laravel_pushover::{
-    API_URL, CouldNotSendNotification, EmergencyNotificationRequiresRetryAndExpire, MissingApplicationToken,
-    PushoverChannel, PushoverConfig, PushoverMessage, PushoverNotificationFailed, PushoverReceiver,
+    API_URL, CouldNotSendNotification, Priority, Pushover, PushoverConfig, PushoverError, PushoverMessage,
+    PushoverNotificationFailed, PushoverReceiver,
 };
 
 fn receiver_with_devices() -> PushoverReceiver {
-    PushoverReceiver::with_user_key(KEY)
-        .to_device("iphone")
-        .to_device("desktop")
+    PushoverReceiver::user_key(KEY).to_device("iphone").to_device("desktop")
 }
 
 #[laravel::test(app = common::create)]
@@ -23,7 +21,7 @@ async fn it_can_send_a_message_to_pushover(_app: Application) -> laravel::Result
     let http = client::fake();
 
     notification::to(&User::with_key(KEY))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     let [request] = http.sent().try_into().unwrap();
@@ -39,7 +37,7 @@ async fn it_can_send_a_message_to_pushover_using_a_pushover_receiver(_app: Appli
     let http = client::fake();
 
     notification::to(&User::with_receiver(receiver_with_devices()))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     let [request] = http.sent().try_into().unwrap();
@@ -57,7 +55,7 @@ async fn it_fires_a_notification_failed_event_when_the_communication_with_pushov
     let events = event::fake();
 
     notification::to(&User::with_key(KEY))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     events.assert_dispatched_where::<PushoverNotificationFailed>(|event| {
@@ -76,7 +74,7 @@ async fn it_does_not_send_a_message_when_notifiable_does_not_have_a_route(_app: 
     let http = client::fake();
 
     notification::to(&User { route: None })
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     http.assert_nothing_sent();
@@ -89,7 +87,7 @@ async fn it_does_not_send_a_message_when_the_key_is_empty(_app: Application) -> 
     let http = client::fake();
 
     notification::to(&User::with_key(""))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     http.assert_nothing_sent();
@@ -102,7 +100,7 @@ async fn a_key_of_zero_is_falsy_like_in_php(_app: Application) -> laravel::Resul
     let http = client::fake();
 
     notification::to(&User::with_key("0"))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     http.assert_nothing_sent();
@@ -117,10 +115,10 @@ async fn the_length_counts_bytes_like_strlen(_app: Application) -> laravel::Resu
     let thirty_characters = "é".repeat(30);
 
     notification::to(&User::with_key(&fifteen_two_byte_characters))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
     let error = notification::to(&User::with_key(&thirty_characters))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await
         .unwrap_err();
 
@@ -134,8 +132,8 @@ async fn the_length_counts_bytes_like_strlen(_app: Application) -> laravel::Resu
 async fn an_empty_key_from_a_constructor_is_sent_like_in_php(_app: Application) -> laravel::Result<()> {
     let http = client::fake();
 
-    notification::to(&User::with_receiver(PushoverReceiver::with_user_key("")))
-        .send(Alert::new(PushoverMessage::create("text")))
+    notification::to(&User::with_receiver(PushoverReceiver::user_key("")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     let [request] = http.sent().try_into().unwrap();
@@ -149,7 +147,7 @@ async fn a_plain_key_must_be_30_characters_long(_app: Application) {
     let http = client::fake();
 
     let error = notification::to(&User::with_key("too-short"))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await
         .unwrap_err();
 
@@ -165,8 +163,8 @@ async fn a_plain_key_must_be_30_characters_long(_app: Application) {
 async fn a_receiver_built_with_a_constructor_skips_the_length_check(_app: Application) -> laravel::Result<()> {
     let http = client::fake();
 
-    notification::to(&User::with_receiver(PushoverReceiver::with_group_key("group")))
-        .send(Alert::new(PushoverMessage::create("text")))
+    notification::to(&User::with_receiver(PushoverReceiver::group_key("group")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await?;
 
     http.assert_sent_count(1);
@@ -185,7 +183,7 @@ async fn an_error_response_fails_the_send(_app: Application) {
     let events = event::fake();
 
     let error = notification::to(&User::with_key(KEY))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await
         .unwrap_err();
 
@@ -196,37 +194,19 @@ async fn an_error_response_fails_the_send(_app: Application) {
     events.assert_not_dispatched::<PushoverNotificationFailed>();
 }
 
-#[laravel::test(app = common::create)]
-async fn an_emergency_without_retry_and_expire_fails_before_sending(_app: Application) {
-    let http = client::fake();
-
-    let error = notification::to(&User::with_key(KEY))
-        .send(Alert::new(PushoverMessage::create("text").priority(
-            PushoverMessage::EMERGENCY_PRIORITY,
-            None,
-            None,
-        )))
-        .await
-        .unwrap_err();
-
-    assert!(
-        error
-            .chain()
-            .any(|source| source.is::<EmergencyNotificationRequiresRetryAndExpire>())
-    );
-    http.assert_nothing_sent();
-}
-
 #[laravel::test(app = common::create_without_token)]
 async fn without_a_token_the_send_fails_before_calling_pushover(_app: Application) {
     let http = client::fake();
 
     let error = notification::to(&User::with_key(KEY))
-        .send(Alert::new(PushoverMessage::create("text")))
+        .send(Alert::new(PushoverMessage::new("text")))
         .await
         .unwrap_err();
 
-    assert!(error.is::<MissingApplicationToken>());
+    assert!(matches!(
+        error.downcast_ref(),
+        Some(PushoverError::MissingApplicationToken)
+    ));
     http.assert_nothing_sent();
 }
 
@@ -235,9 +215,9 @@ async fn the_receiver_token_is_enough_without_a_configured_one(_app: Application
     let http = client::fake();
 
     notification::to(&User::with_receiver(
-        PushoverReceiver::with_user_key(KEY).with_application_token("receiver-token"),
+        PushoverReceiver::user_key(KEY).token("receiver-token"),
     ))
-    .send(Alert::new(PushoverMessage::create("text")))
+    .send(Alert::new(PushoverMessage::new("text")))
     .await?;
 
     let [request] = http.sent().try_into().unwrap();
@@ -298,7 +278,7 @@ async fn it_can_send_a_pushover_notification_with_an_overridden_token(_app: Appl
         .url("http://example.com", "Example Website");
 
     notification::to(&User::with_receiver(
-        receiver_with_devices().with_application_token("overridden-application-token"),
+        receiver_with_devices().token("overridden-application-token"),
     ))
     .send(Alert::new(message))
     .await?;
@@ -343,12 +323,12 @@ async fn the_notification_fake_records_the_pushover_message(_app: Application) -
     let user = User::with_key(KEY);
 
     notification::to(&user)
-        .send(Alert::new(PushoverMessage::create("Invoice paid").high_priority()))
+        .send(Alert::new(PushoverMessage::new("Invoice paid").high_priority()))
         .await?;
 
     notifications.assert_sent_where::<Alert>(|sent| {
-        sent.message::<PushoverChannel>()
-            .is_some_and(|message| message.content == "Invoice paid" && message.priority == Some(1))
+        sent.message::<Pushover>()
+            .is_some_and(|message| message.content == "Invoice paid" && message.priority == Some(Priority::High))
     });
 
     Ok(())

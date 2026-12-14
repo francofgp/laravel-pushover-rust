@@ -13,8 +13,8 @@ use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{event, notification};
 use laravel_pushover::{
-    API_URL, CouldNotSendNotification, EmergencyNotificationRequiresRetryAndExpire, PushoverMessage,
-    PushoverNotificationFailed, PushoverReceiver,
+    API_URL, CouldNotSendNotification, Priority, PushoverError, PushoverMessage, PushoverNotificationFailed,
+    PushoverReceiver,
 };
 use serde_json::Value;
 
@@ -80,12 +80,14 @@ fn int_arg(call: &[Value], index: usize) -> Option<i64> {
 }
 
 /// The message the PHP calls build, such as `[["create", "text"], ["title", "Title"]]`.
-fn message(calls: &[Value]) -> PushoverMessage {
-    calls.iter().fold(PushoverMessage::default(), |message, call| {
+/// The message the PHP calls build, or the error PHP's `priority()` throws for an emergency without
+/// its times, which the Rust `Priority` can't hold.
+fn message(calls: &[Value]) -> laravel::Result<PushoverMessage> {
+    calls.iter().try_fold(PushoverMessage::default(), |message, call| {
         let call = call.as_array().unwrap();
-        match call[0].as_str().unwrap() {
+        Ok(match call[0].as_str().unwrap() {
             "__construct" => PushoverMessage::new(str_arg(call, 1)),
-            "create" => PushoverMessage::create(str_arg(call, 1)),
+            "create" => PushoverMessage::new(str_arg(call, 1)),
             "content" => message.content(str_arg(call, 1)),
             "plain" => message.plain(),
             "html" => message.html(),
@@ -98,7 +100,11 @@ fn message(calls: &[Value]) -> PushoverMessage {
             ),
             "sound" => message.sound(str_arg(call, 1)),
             "image" => message.image(str_arg(call, 1)),
-            "priority" => message.priority(int_arg(call, 1).unwrap() as i32, int_arg(call, 2), int_arg(call, 3)),
+            "priority" => message.priority(Priority::from_value(
+                int_arg(call, 1).unwrap() as i32,
+                int_arg(call, 2),
+                int_arg(call, 3),
+            )?),
             "lowestPriority" => message.lowest_priority(),
             "lowPriority" => message.low_priority(),
             "normalPriority" => message.normal_priority(),
@@ -107,7 +113,7 @@ fn message(calls: &[Value]) -> PushoverMessage {
             "callback" => message.callback(str_arg(call, 1)),
             "ttl" => message.ttl(int_arg(call, 1).unwrap()),
             other => panic!("no Rust counterpart for PushoverMessage::{other}"),
-        }
+        })
     })
 }
 
@@ -117,26 +123,24 @@ fn route(route: &Value) -> PushoverReceiver {
         return route.as_str().unwrap().into();
     };
 
-    calls
-        .iter()
-        .fold(PushoverReceiver::with_user_key(""), |receiver, call| {
-            let call = call.as_array().unwrap();
-            match call[0].as_str().unwrap() {
-                "withUserKey" => PushoverReceiver::with_user_key(str_arg(call, 1)),
-                "withGroupKey" => PushoverReceiver::with_group_key(str_arg(call, 1)),
-                "toDevice" => match &call[1] {
-                    Value::Array(devices) => receiver.to_device(
-                        devices
-                            .iter()
-                            .map(|device| device.as_str().unwrap())
-                            .collect::<Vec<_>>(),
-                    ),
-                    device => receiver.to_device(device.as_str().unwrap()),
-                },
-                "withApplicationToken" => receiver.with_application_token(str_arg(call, 1)),
-                other => panic!("no Rust counterpart for PushoverReceiver::{other}"),
-            }
-        })
+    calls.iter().fold(PushoverReceiver::user_key(""), |receiver, call| {
+        let call = call.as_array().unwrap();
+        match call[0].as_str().unwrap() {
+            "withUserKey" => PushoverReceiver::user_key(str_arg(call, 1)),
+            "withGroupKey" => PushoverReceiver::group_key(str_arg(call, 1)),
+            "toDevice" => match &call[1] {
+                Value::Array(devices) => receiver.to_device(
+                    devices
+                        .iter()
+                        .map(|device| device.as_str().unwrap())
+                        .collect::<Vec<_>>(),
+                ),
+                device => receiver.to_device(device.as_str().unwrap()),
+            },
+            "withApplicationToken" => receiver.token(str_arg(call, 1)),
+            other => panic!("no Rust counterpart for PushoverReceiver::{other}"),
+        }
+    })
 }
 
 /// PHP's message without the notifiable, which the Rust channel doesn't receive.
@@ -185,9 +189,14 @@ async fn every_php_fixture_matches(_app: Application) {
         let http = client::fake().with("api.pushover.net/*", pushover).with("*", 404);
         let events = event::fake();
 
-        let result = notification::to(&User::with_receiver(route(&case["route"])))
-            .send(Alert::new(message(case["message"].as_array().unwrap())))
-            .await;
+        let result = match message(case["message"].as_array().unwrap()) {
+            Ok(message) => {
+                notification::to(&User::with_receiver(route(&case["route"])))
+                    .send(Alert::new(message))
+                    .await
+            }
+            Err(error) => Err(error),
+        };
 
         let sent = http
             .sent()
@@ -259,19 +268,17 @@ async fn every_php_fixture_matches(_app: Application) {
                 let class = expected["class"].as_str().unwrap();
                 let matches_class = match class {
                     "CouldNotSendNotification" => error.chain().any(|source| source.is::<CouldNotSendNotification>()),
-                    "EmergencyNotificationRequiresRetryAndExpire" => error
-                        .chain()
-                        .any(|source| source.is::<EmergencyNotificationRequiresRetryAndExpire>()),
+                    "EmergencyNotificationRequiresRetryAndExpire" => matches!(
+                        error.downcast_ref(),
+                        Some(PushoverError::EmergencyRequiresRetryAndExpire)
+                    ),
                     other => panic!("{name}: no Rust counterpart for {other}"),
                 };
                 assert!(matches_class, "{name}: expected {class}, got {error:?}");
 
                 let message = error
                     .chain()
-                    .find(|source| {
-                        source.is::<CouldNotSendNotification>()
-                            || source.is::<EmergencyNotificationRequiresRetryAndExpire>()
-                    })
+                    .find(|source| source.is::<CouldNotSendNotification>() || source.is::<PushoverError>())
                     .unwrap()
                     .to_string();
                 assert_eq!(

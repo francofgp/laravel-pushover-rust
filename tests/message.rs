@@ -1,7 +1,7 @@
-//! The PHP package's `PushoverMessageTest`, plus the parameters and the emergency check.
+//! The PHP package's `PushoverMessageTest`, plus priorities and the queued JSON shape.
 
 use laravel::time::Timestamp;
-use laravel_pushover::{EmergencyNotificationRequiresRetryAndExpire, PushoverMessage};
+use laravel_pushover::{Format, Priority, PushoverError, PushoverMessage};
 
 #[test]
 fn it_can_accept_a_message_when_constructing_a_message() {
@@ -9,13 +9,12 @@ fn it_can_accept_a_message_when_constructing_a_message() {
 }
 
 #[test]
-fn it_can_create_a_message() {
-    assert_eq!(PushoverMessage::create(""), PushoverMessage::default());
-}
-
-#[test]
-fn it_can_accept_a_message_when_creating_a_message() {
-    assert_eq!(PushoverMessage::create("message text").content, "message text");
+#[allow(deprecated)]
+fn create_is_kept_for_php_muscle_memory() {
+    assert_eq!(
+        PushoverMessage::create("message text"),
+        PushoverMessage::new("message text")
+    );
 }
 
 #[test]
@@ -28,22 +27,17 @@ fn it_can_set_content() {
 
 #[test]
 fn it_can_set_the_message_format_to_plain() {
-    let message = PushoverMessage::default().html().plain();
-
-    assert_eq!(message.format, PushoverMessage::FORMAT_PLAIN);
+    assert_eq!(PushoverMessage::default().html().plain().format, Format::Plain);
 }
 
 #[test]
 fn it_can_set_the_message_format_to_html() {
-    assert_eq!(PushoverMessage::default().html().format, PushoverMessage::FORMAT_HTML);
+    assert_eq!(PushoverMessage::default().html().format, Format::Html);
 }
 
 #[test]
 fn it_can_set_the_message_format_to_monospace() {
-    assert_eq!(
-        PushoverMessage::default().monospace().format,
-        PushoverMessage::FORMAT_MONOSPACE
-    );
+    assert_eq!(PushoverMessage::default().monospace().format, Format::Monospace);
 }
 
 #[test]
@@ -102,69 +96,81 @@ fn it_can_set_an_image() {
 
 #[test]
 fn it_can_set_a_priority() {
-    let message = PushoverMessage::default().priority(PushoverMessage::NORMAL_PRIORITY, None, None);
-
-    assert_eq!(message.priority, Some(0));
-}
-
-#[test]
-fn it_can_set_a_priority_with_retry_and_expire() {
-    let message = PushoverMessage::default().priority(PushoverMessage::EMERGENCY_PRIORITY, Some(60), Some(600));
-
-    assert_eq!(message.priority, Some(2));
-    assert_eq!(message.retry, Some(60));
-    assert_eq!(message.expire, Some(600));
-}
-
-#[test]
-fn it_cannot_set_priority_to_emergency_when_not_providing_a_retry_and_expiry_time() {
-    let message = PushoverMessage::default().priority(PushoverMessage::EMERGENCY_PRIORITY, None, None);
-
-    assert_eq!(message.check(), Err(EmergencyNotificationRequiresRetryAndExpire));
     assert_eq!(
-        EmergencyNotificationRequiresRetryAndExpire.to_string(),
-        "Priority set to emergency, but no retry or expire time supplied."
+        PushoverMessage::default().priority(Priority::Normal).priority,
+        Some(Priority::Normal)
     );
 }
 
 #[test]
-fn an_emergency_needs_both_times() {
-    let only_retry = PushoverMessage::default().priority(PushoverMessage::EMERGENCY_PRIORITY, Some(60), None);
-    let only_expire = PushoverMessage::default().priority(PushoverMessage::EMERGENCY_PRIORITY, None, Some(600));
+fn it_can_set_a_priority_with_retry_and_expire() {
+    let message = PushoverMessage::default().priority(Priority::Emergency { retry: 60, expire: 600 });
 
-    assert!(only_retry.check().is_err());
-    assert!(only_expire.check().is_err());
-    assert!(PushoverMessage::default().emergency_priority(60, 600).check().is_ok());
-    assert!(PushoverMessage::default().high_priority().check().is_ok());
+    assert_eq!(message.priority, Some(Priority::Emergency { retry: 60, expire: 600 }));
+}
+
+#[test]
+fn it_cannot_set_priority_to_emergency_when_not_providing_a_retry_and_expiry_time() {
+    let error = Priority::from_value(2, None, None).unwrap_err();
+
+    assert!(matches!(error, PushoverError::EmergencyRequiresRetryAndExpire));
+    assert_eq!(
+        error.to_string(),
+        "Priority set to emergency, but no retry or expire time supplied."
+    );
+    assert!(Priority::from_value(2, Some(60), None).is_err());
+    assert!(Priority::from_value(2, None, Some(600)).is_err());
+}
+
+#[test]
+fn priorities_map_to_the_php_numbers() {
+    for (value, priority) in [
+        (-2, Priority::Lowest),
+        (-1, Priority::Low),
+        (0, Priority::Normal),
+        (1, Priority::High),
+        (2, Priority::Emergency { retry: 60, expire: 600 }),
+    ] {
+        assert_eq!(Priority::from_value(value, Some(60), Some(600)).unwrap(), priority);
+        assert_eq!(priority.value(), value);
+    }
+    assert!(Priority::from_value(3, None, None).is_err());
 }
 
 #[test]
 fn it_can_set_the_priority_to_the_lowest() {
-    assert_eq!(PushoverMessage::default().lowest_priority().priority, Some(-2));
+    assert_eq!(
+        PushoverMessage::default().lowest_priority().priority,
+        Some(Priority::Lowest)
+    );
 }
 
 #[test]
 fn it_can_set_the_priority_to_low() {
-    assert_eq!(PushoverMessage::default().low_priority().priority, Some(-1));
+    assert_eq!(PushoverMessage::default().low_priority().priority, Some(Priority::Low));
 }
 
 #[test]
 fn it_can_set_the_priority_to_normal() {
-    assert_eq!(PushoverMessage::default().normal_priority().priority, Some(0));
+    assert_eq!(
+        PushoverMessage::default().normal_priority().priority,
+        Some(Priority::Normal)
+    );
 }
 
 #[test]
 fn it_can_set_the_priority_to_high() {
-    assert_eq!(PushoverMessage::default().high_priority().priority, Some(1));
+    assert_eq!(
+        PushoverMessage::default().high_priority().priority,
+        Some(Priority::High)
+    );
 }
 
 #[test]
 fn it_can_set_the_priority_to_emergency() {
     let message = PushoverMessage::default().emergency_priority(60, 600);
 
-    assert_eq!(message.priority, Some(2));
-    assert_eq!(message.retry, Some(60));
-    assert_eq!(message.expire, Some(600));
+    assert_eq!(message.priority, Some(Priority::Emergency { retry: 60, expire: 600 }));
 }
 
 #[test]
@@ -179,51 +185,10 @@ fn it_can_set_the_ttl() {
     assert_eq!(PushoverMessage::default().ttl(3600).ttl, Some(3600));
 }
 
+/// Queued notifications store the message as JSON. 0.2 keeps the shape 0.1 wrote, so jobs queued
+/// before an upgrade still load.
 #[test]
-fn to_array_lists_every_parameter_in_the_php_order() {
-    let message = PushoverMessage::new("Message text")
-        .title("Message title")
-        .emergency_priority(60, 600)
-        .time(123_456_789)
-        .sound("boing")
-        .url("http://example.com", "Example Website")
-        .monospace();
-
-    let some = |value: &str| Some(value.to_owned());
-
-    assert_eq!(
-        message.to_array(),
-        vec![
-            ("message", some("Message text")),
-            ("title", some("Message title")),
-            ("timestamp", some("123456789")),
-            ("priority", some("2")),
-            ("url", some("http://example.com")),
-            ("url_title", some("Example Website")),
-            ("sound", some("boing")),
-            ("image", None),
-            ("retry", some("60")),
-            ("expire", some("600")),
-            ("html", some("0")),
-            ("monospace", some("1")),
-            ("callback", None),
-            ("ttl", None),
-        ]
-    );
-}
-
-#[test]
-fn a_message_survives_serialization() {
-    let message = PushoverMessage::new("text").html().emergency_priority(30, 300).ttl(60);
-    let json = serde_json::to_string(&message).unwrap();
-
-    assert_eq!(serde_json::from_str::<PushoverMessage>(&json).unwrap(), message);
-}
-
-/// Queued notifications store the message as JSON: jobs queued by an earlier 0.1 release must still
-/// load, so the field names can't change.
-#[test]
-fn the_queued_json_shape_is_stable() {
+fn the_queued_json_shape_is_the_one_0_1_wrote() {
     let message = PushoverMessage::new("text")
         .title("title")
         .time(123)
@@ -260,4 +225,11 @@ fn a_queued_message_with_missing_fields_still_loads() {
     let message: PushoverMessage = serde_json::from_value(serde_json::json!({ "content": "text" })).unwrap();
 
     assert_eq!(message, PushoverMessage::new("text"));
+}
+
+#[test]
+fn a_queued_emergency_without_its_times_fails_to_load() {
+    let stored = serde_json::json!({ "content": "text", "priority": 2 });
+
+    assert!(serde_json::from_value::<PushoverMessage>(stored).is_err());
 }

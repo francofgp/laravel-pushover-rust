@@ -1,24 +1,24 @@
 use laravel::notification;
 
 use crate::config::PushoverConfig;
-use crate::error::{CouldNotSendNotification, MissingApplicationToken, ServiceCommunicationError};
-use crate::{Pushover, PushoverMessage, PushoverNotificationFailed, PushoverReceiver};
+use crate::error::{CouldNotSendNotification, PushoverError};
+use crate::{Client, PushoverMessage, PushoverNotificationFailed, PushoverReceiver};
 
-/// The Pushover notification channel.
+/// The Pushover notification channel: the PHP package's `PushoverChannel`.
 ///
-/// A notification builds its message in a `#[via(PushoverChannel)]` method, and the notifiable
-/// says where it goes with `Receives<PushoverChannel>`:
+/// A notification builds its message in a `#[via(Pushover)]` method, and the notifiable
+/// says where it goes with `Receives<Pushover>`:
 ///
 /// ```
 /// use laravel::notification;
 /// use laravel::notification::Receives;
-/// use laravel_pushover::{PushoverChannel, PushoverMessage, PushoverReceiver};
+/// use laravel_pushover::{Pushover, PushoverMessage, PushoverReceiver};
 ///
 /// pub struct User {
 ///     pub pushover_key: Option<String>,
 /// }
 ///
-/// impl Receives<PushoverChannel> for User {
+/// impl Receives<Pushover> for User {
 ///     fn route(&self) -> Option<PushoverReceiver> {
 ///         self.pushover_key.as_ref().map(Into::into)
 ///     }
@@ -28,27 +28,23 @@ use crate::{Pushover, PushoverMessage, PushoverNotificationFailed, PushoverRecei
 ///
 /// #[notification]
 /// impl InvoicePaid {
-///     #[via(PushoverChannel)]
+///     #[via(Pushover)]
 ///     fn pushover(&self, _user: &User) -> PushoverMessage {
-///         PushoverMessage::create("The invoice has been paid.").title("Invoice paid")
+///         PushoverMessage::new("The invoice has been paid.").title("Invoice paid")
 ///     }
 /// }
 /// ```
 #[derive(Debug, Clone, Copy)]
-pub struct PushoverChannel;
+pub struct Pushover;
 
 #[notification::channel(name = "pushover")]
-impl PushoverChannel {
+impl Pushover {
     async fn send(receiver: PushoverReceiver, message: PushoverMessage) -> laravel::Result<()> {
         deliver(receiver, message).await
     }
-
-    fn check(message: &PushoverMessage) -> laravel::Result<()> {
-        Ok(message.check()?)
-    }
 }
 
-/// Send the message as the PHP package's `PushoverChannel::send` does.
+/// Send the message as the PHP package's `Pushover::send` does.
 async fn deliver(receiver: PushoverReceiver, message: PushoverMessage) -> laravel::Result<()> {
     if receiver.is_plain_key() {
         // PHP skips a falsy route: an empty string or "0".
@@ -66,8 +62,8 @@ async fn deliver(receiver: PushoverReceiver, message: PushoverMessage) -> larave
         .and_then(|config| config.token.clone())
         .filter(|token| !token.is_empty());
 
-    if token.is_none() && receiver.token().is_none() {
-        return Err(MissingApplicationToken.into());
+    if token.is_none() && receiver.application_token().is_none() {
+        return Err(PushoverError::MissingApplicationToken.into());
     }
 
     let params = message
@@ -75,9 +71,9 @@ async fn deliver(receiver: PushoverReceiver, message: PushoverMessage) -> larave
         .into_iter()
         .chain(receiver.to_array().into_iter().map(|(name, value)| (name, Some(value))));
 
-    match Pushover::new(token.unwrap_or_default()).send(params).await {
+    match Client::new(token.unwrap_or_default()).send(params).await {
         Ok(_) => Ok(()),
-        Err(error) if error.is::<ServiceCommunicationError>() => {
+        Err(error) if matches!(error.downcast_ref(), Some(PushoverError::ServiceCommunication(_))) => {
             PushoverNotificationFailed {
                 receiver,
                 message,

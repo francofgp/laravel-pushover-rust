@@ -1480,7 +1480,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-pushover"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "laravel-rust",
  "serde",

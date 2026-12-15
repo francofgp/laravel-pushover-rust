@@ -71,7 +71,7 @@ impl Priority {
     /// # Errors
     ///
     /// [`PushoverError::EmergencyRequiresRetryAndExpire`] for 2 without `retry` and `expire`, and
-    /// for numbers outside -2 to 2, which Pushover rejects.
+    /// [`PushoverError::InvalidPriority`] for numbers outside -2 to 2, which Pushover rejects.
     pub fn from_value(priority: i32, retry: Option<i64>, expire: Option<i64>) -> Result<Self, PushoverError> {
         match (priority, retry, expire) {
             (-2, ..) => Ok(Self::Lowest),
@@ -79,7 +79,8 @@ impl Priority {
             (0, ..) => Ok(Self::Normal),
             (1, ..) => Ok(Self::High),
             (2, Some(retry), Some(expire)) => Ok(Self::Emergency { retry, expire }),
-            _ => Err(PushoverError::EmergencyRequiresRetryAndExpire),
+            (2, ..) => Err(PushoverError::EmergencyRequiresRetryAndExpire),
+            (other, ..) => Err(PushoverError::InvalidPriority(other)),
         }
     }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1
+
+- A receiver's token of `"0"` is left out, as PHP leaves out a falsy token.
+- `Priority::from_value` with a number outside -2 to 2 returns the new `PushoverError::InvalidPriority`, whose message
+  names the problem, instead of the emergency error.
+- A clearer README, with badges and the long sections folded.
+
 ## v0.2.0
 
 The API now reads like Laravel for Rust's own channels. Jobs queued by 0.1 still load: the stored JSON is the same.
@@ -12,7 +19,7 @@ The API now reads like Laravel for Rust's own channels. Jobs queued by 0.1 still
 | `priority(PushoverMessage::EMERGENCY_PRIORITY, Some(60), Some(600))` | `priority(Priority::Emergency { retry: 60, expire: 600 })` |
 | `message.format == PushoverMessage::FORMAT_HTML` | `message.format == Format::Html` |
 | `PushoverReceiver::with_user_key`, `with_group_key`, `with_application_token` | `user_key`, `group_key`, `token` (the old names are deprecated) |
-| `receiver.token()` | `receiver.application_token()` |
+| `receiver.token()` (the getter) | `receiver.application_token()`; `token(..)` is now the builder |
 | `ServiceCommunicationError`, `MissingApplicationToken`, `EmergencyNotificationRequiresRetryAndExpire` | `PushoverError::ServiceCommunication`, `::MissingApplicationToken`, `::EmergencyRequiresRetryAndExpire` |
 | `PushoverMessage::check`, `to_array` and `PushoverReceiver::to_array` | removed: an emergency without its times can't be built |
 

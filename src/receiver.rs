@@ -99,7 +99,7 @@ impl PushoverReceiver {
 
     /// The receiver's own application token, if it has one.
     pub fn application_token(&self) -> Option<&str> {
-        self.token.as_deref().filter(|token| !token.is_empty())
+        self.token.as_deref().filter(|token| !token.is_empty() && *token != "0")
     }
 
     /// Whether the receiver came from a plain key rather than a constructor.
@@ -306,6 +306,14 @@ mod tests {
     #[test]
     fn an_empty_token_is_left_out() {
         let receiver = PushoverReceiver::user_key("pushover-key").token("");
+
+        assert_eq!(receiver.application_token(), None);
+        assert_eq!(receiver.to_array(), array(&[("user", "pushover-key")]));
+    }
+
+    #[test]
+    fn a_token_of_zero_is_left_out_like_in_php() {
+        let receiver = PushoverReceiver::user_key("pushover-key").token("0");
 
         assert_eq!(receiver.application_token(), None);
         assert_eq!(receiver.to_array(), array(&[("user", "pushover-key")]));

@@ -134,7 +134,9 @@ fn priorities_map_to_the_php_numbers() {
         assert_eq!(Priority::from_value(value, Some(60), Some(600)).unwrap(), priority);
         assert_eq!(priority.value(), value);
     }
-    assert!(Priority::from_value(3, None, None).is_err());
+    let error = Priority::from_value(3, None, None).unwrap_err();
+    assert!(matches!(error, PushoverError::InvalidPriority(3)));
+    assert_eq!(error.to_string(), "Pushover priorities go from -2 to 2, not 3.");
 }
 
 #[test]

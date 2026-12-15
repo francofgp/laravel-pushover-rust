@@ -79,7 +79,6 @@ fn int_arg(call: &[Value], index: usize) -> Option<i64> {
     call.get(index).and_then(Value::as_i64)
 }
 
-/// The message the PHP calls build, such as `[["create", "text"], ["title", "Title"]]`.
 /// The message the PHP calls build, or the error PHP's `priority()` throws for an emergency without
 /// its times, which the Rust `Priority` can't hold.
 fn message(calls: &[Value]) -> laravel::Result<PushoverMessage> {

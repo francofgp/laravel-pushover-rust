@@ -75,7 +75,7 @@ tests = ["src/receiver.rs::tests::it_can_send_the_message_to_a_single_device", "
 id = "receiver-token"
 upstream = "PushoverReceiver::withApplicationToken replaces the configured token"
 status = "covered"
-tests = ["src/receiver.rs::tests::it_can_set_the_application_token", "src/receiver.rs::tests::it_can_set_the_application_token_and_multiple_devices", "tests/channel.rs::it_can_send_a_pushover_notification_with_an_overridden_token"]
+tests = ["src/receiver.rs::tests::it_can_set_the_application_token", "src/receiver.rs::tests::a_token_of_zero_is_left_out_like_in_php", "src/receiver.rs::tests::it_can_set_the_application_token_and_multiple_devices", "tests/channel.rs::it_can_send_a_pushover_notification_with_an_overridden_token"]
 
 [[ability]]
 id = "receiver-to-array"

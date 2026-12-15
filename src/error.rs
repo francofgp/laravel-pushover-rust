@@ -88,6 +88,8 @@ pub enum PushoverError {
     EmergencyRequiresRetryAndExpire,
     /// Neither the configuration nor the receiver has an application token.
     MissingApplicationToken,
+    /// A priority number outside the -2 to 2 that Pushover accepts.
+    InvalidPriority(i32),
 }
 
 impl fmt::Display for PushoverError {
@@ -98,6 +100,9 @@ impl fmt::Display for PushoverError {
             }
             Self::EmergencyRequiresRetryAndExpire => {
                 f.write_str("Priority set to emergency, but no retry or expire time supplied.")
+            }
+            Self::InvalidPriority(priority) => {
+                write!(f, "Pushover priorities go from -2 to 2, not {priority}.")
             }
             Self::MissingApplicationToken => f.write_str(
                 "Pushover has no application token: set PUSHOVER_TOKEN, or give the receiver one with `token`.",

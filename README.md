@@ -12,7 +12,7 @@ A direct port of [`laravel-notification-channels/pushover`](https://github.com/l
 [![Laravel for Rust 0.3](https://img.shields.io/badge/Laravel%20for%20Rust-0.3-FF2D20?logo=laravel&logoColor=white)](https://github.com/laravel/rust-framework)
 [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?logo=rust)](#compatibility)
 <br>
-[![PHP parity](https://img.shields.io/badge/PHP%20parity-30%20abilities%20%C2%B7%2015%20fixtures-777BB4?logo=php&logoColor=white)](parity.toml)
+[![PHP parity](https://img.shields.io/badge/PHP%20parity-30%20abilities%20%C2%B7%2021%20fixtures-777BB4?logo=php&logoColor=white)](parity.toml)
 [![Package port directory](https://img.shields.io/badge/package--port-ported-2ea44f)](https://package-port.laravel.cloud)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/francofgp/laravel-pushover-rust/badge)](https://scorecard.dev/viewer/?uri=github.com/francofgp/laravel-pushover-rust)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
@@ -37,7 +37,7 @@ impl InvoicePaid {
 ## Why this crate
 
 - **Same behavior as the PHP package.** The same parameters, in the same order and with the same values, and the same
-  error messages. CI regenerates 15 [fixtures](compat/cases.json) with the PHP package and checks the port against
+  error messages. CI regenerates 21 [fixtures](compat/cases.json) with the PHP package and checks the port against
   them; [`parity.toml`](parity.toml) lists every ability of the PHP package with the test that covers it.
 - **Feels like Laravel for Rust.** A `#[notification::channel]`, `Receives<Pushover>`, a config section read from
   the environment and a service provider, like the framework's own channels.

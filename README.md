@@ -1,18 +1,59 @@
-# Pushover Notifications for Laravel for Rust
+<div align="center">
 
-[![CI](https://github.com/francofgp/laravel-pushover-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/francofgp/laravel-pushover-rust/actions/workflows/ci.yml)
-[![crates.io](https://img.shields.io/crates/v/laravel-pushover.svg)](https://crates.io/crates/laravel-pushover)
-[![docs.rs](https://img.shields.io/docsrs/laravel-pushover)](https://docs.rs/laravel-pushover)
+# Pushover for Laravel for Rust
 
-Send [Pushover](https://pushover.net) notifications from [Laravel for Rust](https://github.com/laravel/rust-framework).
+**Send [Pushover](https://pushover.net) notifications from [Laravel for Rust](https://github.com/laravel/rust-framework).**<br>
+A direct port of [`laravel-notification-channels/pushover`](https://github.com/laravel-notification-channels/pushover) 6.0.0.
 
-This is a port of [`laravel-notification-channels/pushover`](https://github.com/laravel-notification-channels/pushover)
-6.0.0 to Laravel for Rust: the same channel, message builder and receiver, sending the same parameters to Pushover
-with the same errors. Every case in [`compat/cases.json`](compat/cases.json) runs through the PHP package and the
-port, and CI checks that both send the same request. [`parity.toml`](parity.toml) lists every feature of the PHP
-package with the test that covers it.
+[![CI](https://img.shields.io/github/actions/workflow/status/francofgp/laravel-pushover-rust/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/francofgp/laravel-pushover-rust/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/laravel-pushover?logo=rust)](https://crates.io/crates/laravel-pushover)
+[![docs.rs](https://img.shields.io/docsrs/laravel-pushover?logo=docsdotrs)](https://docs.rs/laravel-pushover)
+[![Downloads](https://img.shields.io/crates/d/laravel-pushover)](https://crates.io/crates/laravel-pushover)
+[![Laravel for Rust 0.3](https://img.shields.io/badge/Laravel%20for%20Rust-0.3-FF2D20?logo=laravel&logoColor=white)](https://github.com/laravel/rust-framework)
+[![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?logo=rust)](#compatibility)
+<br>
+[![PHP parity](https://img.shields.io/badge/PHP%20parity-30%20abilities%20%C2%B7%2015%20fixtures-777BB4?logo=php&logoColor=white)](parity.toml)
+[![Package port directory](https://img.shields.io/badge/package--port-ported-2ea44f)](https://package-port.laravel.cloud)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/francofgp/laravel-pushover-rust/badge)](https://scorecard.dev/viewer/?uri=github.com/francofgp/laravel-pushover-rust)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
 
-It's a community port, not affiliated with the laravel-notification-channels organization.
+</div>
+
+---
+
+```rust
+#[notification]
+impl InvoicePaid {
+    #[via(Pushover)]
+    fn pushover(&self, _user: &User) -> PushoverMessage {
+        PushoverMessage::new("The invoice has been paid.")
+            .title("Invoice paid")
+            .high_priority()
+            .url("https://example.com/invoices", "Go to your invoices")
+    }
+}
+```
+
+## Why this crate
+
+- **Same behavior as the PHP package.** The same parameters, in the same order and with the same values, and the same
+  error messages. CI regenerates 15 [fixtures](compat/cases.json) with the PHP package and checks the port against
+  them; [`parity.toml`](parity.toml) lists every ability of the PHP package with the test that covers it.
+- **Feels like Laravel for Rust.** A `#[notification::channel]`, `Receives<Pushover>`, a config section read from
+  the environment and a service provider, like the framework's own channels.
+- **Every Pushover feature.** HTML and monospace text, titles, URLs, sounds, priorities with emergency retries,
+  callbacks, time to live, devices, group keys, per-user application tokens and image attachments.
+- **Safe on the queue.** Queued notifications retry server errors and give up on refusals; an emergency message
+  can't be built without its retry and expiry times.
+- **Tested on real devices.** Sent to Android from the PHP package and from this crate, side by side.
+
+## Contents
+
+- [Installation](#installation)
+- [Usage](#usage) · [Receivers](#receivers) · [Message methods](#message-methods) · [Priorities](#priorities) · [Images](#images)
+- [Errors and failures](#errors-and-failures) · [Testing](#testing) · [The API client](#the-api-client)
+- [Moving from PHP](#moving-from-php) · [Differences from the PHP package](#differences-from-the-php-package)
+- [Compatibility](#compatibility) · [Contributing](#contributing) · [Credits](#credits)
 
 ## Installation
 
@@ -29,14 +70,7 @@ Application::configure()
     })
 ```
 
-| Package | Laravel for Rust | Rust |
-| --- | --- | --- |
-| 0.2, 0.1 | 0.3 | 1.99 or later |
-
-### Setting up your Pushover account
-
-To send notifications via Pushover, you need to [register an application](https://pushover.net/apps/build). Put its
-API token in your `.env` file:
+[Register an application](https://pushover.net/apps/build) on Pushover and put its API token in `.env`:
 
 ```ini
 PUSHOVER_TOKEN=azGDORePK8gMaC0QOYAMyEEuzJnyUi
@@ -44,7 +78,7 @@ PUSHOVER_TOKEN=azGDORePK8gMaC0QOYAMyEEuzJnyUi
 
 ## Usage
 
-Build the message in a `#[via(Pushover)]` method of your notification:
+**1. Build the message** in a `#[via(Pushover)]` method of your notification:
 
 ```rust
 use laravel::notification;
@@ -65,8 +99,7 @@ impl InvoicePaid {
 }
 ```
 
-Tell Laravel where your notifiable receives Pushover messages by implementing `Receives<Pushover>`. Usually
-this is the `User` model, with a `pushover_key` column the user can edit:
+**2. Tell Laravel where the notifiable receives it.** Usually a `User` with a `pushover_key` column:
 
 ```rust
 use laravel::notification::Receives;
@@ -79,111 +112,96 @@ impl Receives<Pushover> for User {
 }
 ```
 
-A key given this way must be 30 characters long, as Pushover's user and group keys are. When `route` returns `None`
-or an empty key, the notification skips Pushover for that user.
+A key given this way must be 30 characters long, as Pushover's keys are. `None`, an empty key or `"0"` skips
+Pushover for that user.
 
-Then send or queue the notification as usual:
+**3. Send or queue it:**
 
 ```rust
 notification::to(&user).queue(InvoicePaid).await?;
 ```
 
-### Advanced usage and configuration
-
-To send to specific devices, return a `PushoverReceiver`:
+### Receivers
 
 ```rust
-fn route(&self) -> Option<PushoverReceiver> {
-    Some(
-        PushoverReceiver::user_key("pushover-key")
-            .to_device("iphone")
-            .to_device("desktop"),
-        // or: .to_device(["iphone", "desktop"])
-    )
-}
+// Specific devices
+PushoverReceiver::user_key("pushover-key").to_device("iphone").to_device("desktop");
+PushoverReceiver::user_key("pushover-key").to_device(["iphone", "desktop"]);
+
+// The user's own application token instead of PUSHOVER_TOKEN
+PushoverReceiver::user_key("pushover-key").token("app-token");
+
+// A delivery group
+PushoverReceiver::group_key("pushover-group-key");
 ```
 
-To replace the configured application token, for example because each user has their own:
-
-```rust
-fn route(&self) -> Option<PushoverReceiver> {
-    Some(PushoverReceiver::user_key("pushover-key").token("app-token"))
-}
-```
-
-To send to a Pushover group:
-
-```rust
-fn route(&self) -> Option<PushoverReceiver> {
-    Some(PushoverReceiver::group_key("pushover-group-key"))
-}
-```
-
-### Available message methods
+### Message methods
 
 | Method | Description |
 | --- | --- |
-| `content(message)` | The message text, which `new(message)` sets too. |
-| `html()` | Sends the message as [HTML](https://pushover.net/api#html). |
-| `monospace()` | Sends the message in a monospace font. |
-| `plain()` | Sends the message as plain text, the default. |
+| `new(message)`, `content(message)` | The message text. |
+| `html()` · `monospace()` · `plain()` | Send the text as [HTML](https://pushover.net/api#html), in a monospace font, or as plain text (the default). |
 | `title(title)` | The message title. |
 | `time(timestamp)` | A Unix timestamp (`i64`) or a `laravel::time::Timestamp`. |
 | `url(url, title)` | A [supplementary URL](https://pushover.net/api#urls) and its title, which may be `""`. |
 | `sound(sound)` | The [notification sound](https://pushover.net/api#sounds). |
-| `image(image)` | A path or URL of an image to attach. A relative path is read from the application's base path. If the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it. A URL is downloaded by your server, as in PHP, so only pass URLs you trust; the download stops at 2.5 MB or after 30 seconds. |
-| `priority(priority)` | A `Priority`: `Lowest`, `Low`, `Normal`, `High` or `Emergency { retry, expire }`, with the retry and expiry times in seconds. `Priority::from_value(-2..=2, retry, expire)` takes PHP's numbers. |
-| `lowest_priority()` | Set the priority to the lowest. |
-| `low_priority()` | Set the priority to low. |
-| `normal_priority()` | Set the priority to normal. |
-| `high_priority()` | Set the priority to high. |
-| `emergency_priority(retry, expire)` | Set the priority to emergency, with the retry and expiry times in seconds. |
-| `callback(url)` | A public URL that Pushover calls when the user acknowledges an emergency message. |
-| `ttl(seconds)` | The [time to live](https://pushover.net/api#ttl), after which the message is deleted from the devices it reached. Pushover ignores it for emergency messages. |
+| `image(image)` | A path or URL of an image to attach. See [Images](#images). |
+| `priority(priority)` | A [`Priority`](#priorities). |
+| `lowest_priority()` · `low_priority()` · `normal_priority()` · `high_priority()` | Shortcuts for the priorities. |
+| `emergency_priority(retry, expire)` | Repeat every `retry` seconds until acknowledged or `expire` seconds pass. |
+| `callback(url)` | A public URL Pushover calls when the user acknowledges an emergency message. |
+| `ttl(seconds)` | The [time to live](https://pushover.net/api#ttl). Pushover ignores it for emergency messages. |
 
-An emergency message can't be built without its retry and expiry times: `Priority::Emergency` holds them.
+### Priorities
+
+```rust
+use laravel_pushover::Priority;
+
+message.priority(Priority::High);
+message.priority(Priority::Emergency { retry: 60, expire: 3600 });
+
+// PHP's numbers, -2 to 2
+let priority = Priority::from_value(2, Some(60), Some(3600))?;
+```
+
+An emergency message can't exist without its retry and expiry times: `Priority::Emergency` holds them.
+
+### Images
+
+`image()` takes a path, read from the application's base path when it's relative, or an `http`/`https` URL. When
+the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it, as in PHP. A URL
+is downloaded by your server, so only pass URLs you trust: the download stops at 2.5 MB or after 30 seconds.
 
 ### Errors and failures
 
-- When Pushover answers with an error, the send fails with `CouldNotSendNotification`, whose message lists
-  Pushover's `errors`. A queued notification isn't retried after a 4xx answer (other than 408, 409 and 429),
-  because sending it again can't succeed; after a 5xx answer the queue retries it.
-- When the request gets no answer, such as when Pushover can't be reached, the channel dispatches a
-  `PushoverNotificationFailed` event instead of failing, as the PHP package dispatches `NotificationFailed`:
-
-  ```rust
-  use laravel::event::{Event, listener};
-  use laravel_pushover::PushoverNotificationFailed;
-
-  #[listener]
-  async fn pushover_failed(event: Event<PushoverNotificationFailed>) {
-      tracing::warn!(user = event.receiver.key(), "{}", event.error);
-  }
-  ```
-
-  As in PHP, if a listener fails, the send fails with the listener's error, and a queued notification is
-  retried. The event isn't `Queueable`, so its listeners run when it's dispatched: a queued listener's payload isn't
-  encrypted, and the receiver can hold an application token. A listener that needs the queue can dispatch a job
-  of its own with what it needs from the event.
-- Without `PUSHOVER_TOKEN` and without a token on the receiver, the send fails with `PushoverError::MissingApplicationToken`
-  before calling Pushover.
-- A key of the wrong length and a missing token fail every attempt, but a queued notification still retries them
-  like any other error: Laravel for Rust 0.3 gives packages no way to mark an error as final.
-
-### Sending without a notification
-
-`Client` is the API client the channel uses (PHP's `Pushover`). Call it to send parameters of your own:
+| What happens | Result |
+| --- | --- |
+| Pushover answers 4xx or 5xx | The send fails with `CouldNotSendNotification`, listing Pushover's `errors`. A queued notification gives up on a 4xx (other than 408, 409 and 429) and retries a 5xx. |
+| Pushover can't be reached | The channel dispatches `PushoverNotificationFailed` instead of failing, as PHP dispatches `NotificationFailed`. |
+| No `PUSHOVER_TOKEN` and no receiver token | The send fails with `PushoverError::MissingApplicationToken` before calling Pushover. |
+| A plain key that isn't 30 characters long | The send fails with `CouldNotSendNotification` before calling Pushover. |
 
 ```rust
-use laravel_pushover::Client;
+use laravel::event::{Event, listener};
+use laravel_pushover::PushoverNotificationFailed;
 
-Client::new(token)
-    .send([
-        ("user", Some(user_key)),
-        ("message", Some("Backup finished".to_owned())),
-    ])
-    .await?;
+#[listener]
+async fn pushover_failed(event: Event<PushoverNotificationFailed>) {
+    tracing::warn!(user = event.receiver.key(), "{}", event.error);
+}
 ```
+
+<details>
+<summary>More about failures</summary>
+
+- As in PHP, if a failure listener fails, the send fails with the listener's error, and a queued notification is
+  retried.
+- The event isn't `Queueable`: a queued listener's payload isn't encrypted, and the receiver can hold an application
+  token. A listener that needs the queue can dispatch a job of its own.
+- A key of the wrong length and a missing token fail every attempt, but a queued notification still retries them:
+  Laravel for Rust 0.3 gives packages no way to mark an error as final.
+
+</details>
 
 ### Testing
 
@@ -200,64 +218,89 @@ notifications.assert_sent_to_where::<InvoicePaid>(&user, |sent| {
 });
 ```
 
+### The API client
+
+`Client` is what the channel uses (PHP's `Pushover`). Call it to send parameters of your own:
+
+```rust
+use laravel_pushover::Client;
+
+Client::new(token)
+    .send([
+        ("user", Some(user_key)),
+        ("message", Some("Backup finished".to_owned())),
+    ])
+    .await?;
+```
+
 ## Moving from PHP
 
 | PHP | Rust |
 | --- | --- |
-| `'pushover' => ['token' => env('…')]` in `config/services.php`, with an environment variable of your choice | `PUSHOVER_TOKEN`, read by `PushoverServiceProvider` |
+| `'pushover' => ['token' => env('…')]` in `config/services.php` | `PUSHOVER_TOKEN`, read by `PushoverServiceProvider` |
 | `via()` returns `[PushoverChannel::class]` | `#[via(Pushover)]` on the method that builds the message |
 | `toPushover($notifiable)` | that method |
 | `routeNotificationForPushover()` returns a key or a `PushoverReceiver` | `Receives<Pushover>::route` returns `Option<PushoverReceiver>` (a key converts with `.into()`) |
 | `PushoverMessage::create('…')->lowPriority()` | `PushoverMessage::new("…").low_priority()` |
-| `->priority(PushoverMessage::EMERGENCY_PRIORITY, 60, 600)` | `.priority(Priority::Emergency { retry: 60, expire: 600 })` or `.emergency_priority(60, 600)` |
+| `->priority(PushoverMessage::EMERGENCY_PRIORITY, 60, 600)` | `.emergency_priority(60, 600)` or `.priority(Priority::Emergency { retry: 60, expire: 600 })` |
 | `PushoverReceiver::withUserKey('…')->withApplicationToken('…')` | `PushoverReceiver::user_key("…").token("…")` |
 | `Pushover` (the API client) | `Client` |
 | `NotificationFailed` listener | `PushoverNotificationFailed` listener |
 
 ## Differences from the PHP package
 
+<details>
+<summary>Every deliberate difference, also listed in <code>parity.toml</code> as <code>diverged</code></summary>
+
 - **Failure event.** Laravel for Rust has no `NotificationFailed` event, so the channel dispatches its own
-  `PushoverNotificationFailed`, with the receiver, the message and the error text instead of the notifiable and the
-  notification.
+  `PushoverNotificationFailed`, with the receiver, the message and the error text.
 - **Errors don't name the notifiable.** A Laravel for Rust channel receives the route and the message, not the
-  notifiable, so `Pushover responded with an error (400) for notifiable 'App\Models\User' with id '1': …` reads
-  `Pushover responded with an error (400): …`, and a key of the wrong length always gets the message PHP gives an
-  anonymous notifiable. There are no on-demand (anonymous) notifiables in Laravel for Rust.
-- **Encoding.** The parameters, their order and their values are the PHP package's, including the empty ones. PHP
-  always sends them as `multipart/form-data`; the port sends them URL-encoded unless there's an image, because
-  Laravel's HTTP client only builds a multipart body around a file. Pushover accepts both.
-- **Priorities.** PHP takes any number and throws `EmergencyNotificationRequiresRetryAndExpire` from `priority()`
-  for an emergency without its times. The port's `Priority` enum can't hold that, and `Priority::from_value`
-  returns `PushoverError::EmergencyRequiresRetryAndExpire`, with PHP's message, for it and for numbers outside -2 to 2.
-- **Errors.** `CouldNotSendNotification` keeps its PHP name. `ServiceCommunicationError` is
+  notifiable, so `… for notifiable 'App\Models\User' with id '1': …` reads `Pushover responded with an error (400): …`.
+  There are no on-demand (anonymous) notifiables in Laravel for Rust.
+- **Encoding.** Same parameters, order and values, including the empty ones. PHP always sends `multipart/form-data`;
+  the port sends them URL-encoded unless there's an image, because Laravel's HTTP client only builds a multipart body
+  around a file. Pushover accepts both.
+- **Priorities and formats.** Enums (`Priority`, `Format`) instead of integer constants. PHP throws
+  `EmergencyNotificationRequiresRetryAndExpire` from `priority()`; `Priority::from_value` returns
+  `PushoverError::EmergencyRequiresRetryAndExpire` with the same message, also for numbers outside -2 to 2.
+- **Errors.** `CouldNotSendNotification` keeps its PHP name; `ServiceCommunicationError` is
   `PushoverError::ServiceCommunication`, with the same message.
-- **Names.** The channel is `Pushover` (PHP's `PushoverChannel`) and the API client is `Client` (PHP's `Pushover`),
-  as Laravel for Rust names channels after the service. Methods follow Rust's conventions: `new` instead of `create`,
-  and `user_key`, `group_key` and `token` instead of `withUserKey`, `withGroupKey` and `withApplicationToken`.
-- **Token.** PHP reads `services.pushover.token` and fails with a `TypeError` when it's missing, even if the
-  receiver has a token. The port reads `PUSHOVER_TOKEN`, accepts a receiver's token alone, and fails with
+- **Names.** The channel is `Pushover` (PHP's `PushoverChannel`) and the client is `Client` (PHP's `Pushover`), as
+  Laravel for Rust names channels after the service. `new` instead of `create`, and `user_key`, `group_key` and
+  `token` instead of `withUserKey`, `withGroupKey` and `withApplicationToken`.
+- **Token.** PHP reads `services.pushover.token` and fails with a `TypeError` when it's missing, even if the receiver
+  has a token. The port reads `PUSHOVER_TOKEN`, accepts a receiver's token alone, and fails with
   `PushoverError::MissingApplicationToken` when there's neither.
-- **Images.** PHP reads a relative path from the working directory and detects the type with `exif_imagetype`. The
-  port reads it from the application's base path and detects the same types from the file's first bytes, except
-  WBMP and XBM, which have no signature. PHP downloads an image URL three times (size, type, contents); the port
-  downloads it once, streamed and abandoned once it passes 2.5 MB. Only `http` and `https` URLs work: PHP's
-  `file_get_contents` also reads `file:`, `data:` and `ftp:` URLs.
-- **No facade or published config.** The configuration comes from the environment, and an application can change
-  it in `with_config` (`config.section_mut::<PushoverConfig>()`).
+- **Images.** PHP reads a relative path from the working directory and uses `exif_imagetype`; the port reads it from
+  the application's base path and detects the same types from the file's first bytes, except WBMP and XBM. PHP
+  downloads a URL three times; the port downloads it once, streamed and abandoned past 2.5 MB. Only `http` and
+  `https` URLs work: PHP's `file_get_contents` also reads `file:`, `data:` and `ftp:` URLs.
+- **No facade or published config.** The configuration comes from the environment; an application can change it in
+  `with_config` (`config.section_mut::<PushoverConfig>()`).
+
+</details>
+
+## Compatibility
+
+| laravel-pushover | Laravel for Rust | Rust | PHP package |
+| --- | --- | --- | --- |
+| 0.2, 0.1 | 0.3 | 1.99 or later | 6.0.0 |
+
+The crate follows Laravel for Rust's releases: a nightly job tests it against the framework's development branch.
+See the [changelog](CHANGELOG.md) for what changed, including the [0.1 → 0.2 migration](CHANGELOG.md#v020).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Security
-
-See [SECURITY.md](SECURITY.md).
+Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run and how the PHP fixtures
+work. Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Credits
 
 - [Casper Boone](https://github.com/casperboone), [Kevin Woblick](https://github.com/kovah) and the
   [contributors](https://github.com/laravel-notification-channels/pushover/graphs/contributors) of the PHP package
 - [Franco Giuliano Pértile](https://github.com/francofgp), the Rust port
+
+This is a community port, not affiliated with the Laravel Notification Channels organization.
 
 ## License
 

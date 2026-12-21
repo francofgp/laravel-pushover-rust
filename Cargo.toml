@@ -16,12 +16,12 @@ include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE.md", "/CHANGELOG.md
 name = "laravel_pushover"
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = "0.4", default-features = false }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.157"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
 
 # laravel-rust is used as `laravel` (its lib name), which cargo-machete does not map back to the package.
 [package.metadata.cargo-machete]
